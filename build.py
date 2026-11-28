@@ -28,7 +28,7 @@ def check_config(config: str):
         return
     js = ('global.window={};' + config + ';const c=window.HZ_CONFIG;'
           'const out={groups:c.totalGroups,themes:(c.themes||[]).map(t=>({id:t.id,rad:t.rad||"",groups:t.groups||[]})),'
-          'tpl:((c.promptStep1||"")+(c.promptStep2||"")).match(/\\{\\w+\\}/g)||[]};'
+          'tpl:(c.handoffTemplates||[]).map(x=>x.text||"").join("").match(/\\{\\w+\\}/g)||[]};'
           'console.log(JSON.stringify(out))')
     r = subprocess.run([node, '-e', js], capture_output=True, text=True)
     if r.returncode:
@@ -40,9 +40,9 @@ def check_config(config: str):
     for t in info['themes']:
         if not t['rad'].strip():
             sys.exit(f"主題 {t['id']} 沒有寫部首（rad）")
-    unknown = sorted(set(info['tpl']) - {'{level}', '{theme}', '{goals}', '{data}', '{rules}', '{games}', '{extra}', '{levels}'})
+    unknown = sorted(set(info['tpl']) - {'{prompt}', '{code}', '{required}'})
     if unknown:
-        sys.exit('promptStep1／promptStep2 裡有不認得的代號：' + '、'.join(unknown))
+        sys.exit('handoffTemplates 裡有不認得的代號：' + '、'.join(unknown))
     covered = [g for t in info['themes'] for g in t['groups']]
     dup = sorted({g for g in covered if covered.count(g) > 1})
     if dup:

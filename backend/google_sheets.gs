@@ -44,8 +44,8 @@ const MAX_FIELDS = 30;
 const UPLOAD_FOLDER_NAME = '部件拼拼看AI遊戲_成品';
 // true：截圖設為「知道連結的人可以檢視」，教師端才看得到縮圖。HTML 檔不會對外分享。
 const SHARE_UPLOADS_WITH_LINK = true;
-const SLOTS = ['a', 'b', 'c', 'v2'];
-const SLOT_NAMES = { a: 'AI1', b: 'AI2', c: 'AI3', v2: '修正版' };
+const SLOTS = ['a', 'b', 'c', 'v2'];   // c 已不用，留著讓舊資料讀得到
+const SLOT_NAMES = { a: '第1版', b: '第2版', c: 'AI3', v2: '修正版' };
 const MAX_SHOTS = 4;                       // 每組每一版最多幾張截圖
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_HTML_CHARS = 1500000;
@@ -55,13 +55,11 @@ const CELL_MAX = 45000;                    // 試算表一格上限是 50,000 �
 const GROUP_COLUMNS = [
   ['主題', 'text'],
   ['1字形分析', 's1.notes'], ['1規律', 's1.rules'], ['1文化延伸', 's1.culture'], ['1鎖定時間', 's1.lockedAt'],
-  ['2程度', 'ai1.level'], ['2學習目標', 'ai1.goals'], ['2玩法', 'ai1.games'], ['2其他想法', 'ai1.extra'],
-  ['2第1步prompt', 'ai1.p1'], ['2AI規劃的問題', 'ai1.plan'], ['2第2步prompt', 'ai1.p2'],
-  ['2AI①', 'ai1.llmA'], ['2AI①版本', 'ai1.verA'], ['2AI①結果', 'ai1.statusA'], ['2AI①說明', 'ai1.noteA'], ['2AI①HTML', 'files.a'],
-  ['2AI②', 'ai1.llmB'], ['2AI②版本', 'ai1.verB'], ['2AI②結果', 'ai1.statusB'], ['2AI②說明', 'ai1.noteB'], ['2AI②HTML', 'files.b'],
-  ['2AI③', 'ai1.llmC'], ['2AI③版本', 'ai1.verC'], ['2AI③結果', 'ai1.statusC'], ['2AI③說明', 'ai1.noteC'], ['2AI③HTML', 'files.c'],
-  ['3AI①檢查', 's3.okA'], ['3AI②檢查', 's3.okB'], ['3AI③檢查', 's3.okC'],
-  ['3AI的字形錯誤', 's3.errors'], ['3選哪一個', 's3.pick'], ['3為什麼', 's3.why'], ['3想改分析', 's3.rethink'],
+  ['2我們的prompt', 'ai1.p1'], ['2prompt查核', 'ai1.pcheck'],
+  ['2第1版AI', 'ai1.llmA'], ['2第1版AI版本', 'ai1.verA'], ['2第1版結果', 'ai1.statusA'], ['2第1版說明', 'ai1.noteA'], ['2第1版HTML', 'files.a'],
+  ['2給第2個AI的話', 'ai1.p2'], ['2第2版AI', 'ai1.llmB'], ['2第2版AI版本', 'ai1.verB'], ['2第2版結果', 'ai1.statusB'], ['2第2版說明', 'ai1.noteB'], ['2第2版HTML', 'files.b'],
+  ['3第1版檢查', 's3.okA'], ['3第2版檢查', 's3.okB'],
+  ['3AI的字形錯誤', 's3.errors'], ['3選哪一版', 's3.pick'], ['3為什麼', 's3.why'], ['3想改分析', 's3.rethink'],
   ['4prompt有做到', 'p2.had'], ['4最想補上', 'p2.missing'], ['4AI常見問題', 'p2.bias'], ['4問題例子', 'p2.biasNote'],
   ['4用哪個AI', 'ai2.llm'], ['4AI版本', 'ai2.llmNote'], ['4修正指令', 'ai2.prompt'], ['4AI回答', 'ai2.reply'],
   ['4生成結果', 'ai2.status'], ['4結果說明', 'ai2.statusNote'], ['4HTML修正版', 'files.v2'], ['4截圖', 'shots.v2'], ['4改善與限制', 'ai2.change'],
