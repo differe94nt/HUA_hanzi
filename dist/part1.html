@@ -299,14 +299,41 @@ window.HZ_CONFIG = {
   // part：在哪一個網站。1–3 在網站 1，4–5 在網站 2。開場說明 2 分鐘不列在這裡。
   stages: [
     { n: 1, title: '人工字形分析', min: 10, part: 1 },
-    { n: 2, title: '設計 prompt、請 AI 做遊戲', min: 10, part: 1 },
-    { n: 3, title: '試玩與檢查', min: 6, part: 1 },
+    { n: 2, title: '設計 prompt', min: 8, part: 1 },
+    { n: 3, title: '請 AI 做遊戲、試玩檢查', min: 10, part: 1 },
     { n: 4, title: '回饋修正', min: 8, part: 2 },
     { n: 5, title: '學到的一件事情', min: 2, part: 2 },
   ],
 
-  // ---- 請 AI 寫程式時，prompt 裡一定要有的一句話（學生可以一鍵複製）----
-  requiredLine: '請把遊戲做成可以在對話畫面上即時預覽、直接動手試玩的網頁（例如用 Canvas 或 Artifact 顯示）；同時給我一段完整、可以直接複製的 HTML 程式碼（從 <!DOCTYPE html> 到 </html>，CSS 和 JavaScript 都寫在同一個檔案裡，不用外部檔案）。',
+  // ---- 請 AI 寫程式時，prompt 裡一定要有的一段話（學生可以一鍵複製）----
+  requiredLine: '請做成每一關都要動手操作的互動遊戲，不是一般的練習題頁面。操作方式：部件做成卡片，用滑鼠或手指拖到格子裡；也可以先點部件、再點格子。請給我可以複製的完整 HTML 程式碼（一個檔案，從 <!DOCTYPE html> 到 </html>，CSS 和 JavaScript 都寫在裡面），並且讓我可以在這個對話視窗中互動試玩。',
+  // 「prompt 一定要包含」框裡條列的重點（上面那段話就是把這幾點寫在一起）
+  mustInclude: [
+    '每一關都要動手操作（拖拉或點選部件），不是一般的練習題頁面',
+    '把操作方式講清楚，例如「部件做成卡片，用滑鼠或手指拖到格子裡；也可以先點部件、再點格子」',
+    '請給我可以複製的 HTML 程式碼，並且可以讓我在這個對話視窗中互動試玩',
+  ],
+
+  // ---- 免費版 AI 比較容易做出互動遊戲的技巧（階段 2、3 都看得到）----
+  // 沒有保證一定成功的寫法；這些做法能明顯提高成功的機會。
+  promptTips: [
+    ['只用一個 HTML 檔、不用外部套件', '請 AI 只用原生 HTML、CSS、JavaScript 寫在同一個檔案裡，不要用 React、外部圖片、網路字型。免費版最常壞在載不到外部檔案。'],
+    ['先求能玩，再求豐富', '關卡、特效越多，程式碼越長，免費版越容易寫到一半被截斷。先請它做 2 關、每關 3–5 題，能玩了再加。'],
+    ['把操作方式講死', '「部件做成卡片，用滑鼠或手指拖到格子裡；也可以先點部件、再點格子」比「做成好玩的遊戲」有效得多。'],
+    ['資料用清單給、放在程式最上面', '一字一行列出部件、意符、聲符、說明，請 AI 放在 JavaScript 最上面的一個陣列裡。之後要改字，自己在編輯器就能改。'],
+    ['請它寫完自己檢查', '「寫完請檢查：打開不會空白、每個按鈕和拖拉都有反應、沒有語法錯誤，再給我完整程式碼。」'],
+    ['程式碼被截斷時', '說「請從（最後一行）接著寫，不要重寫前面」；或請它「給完整檔案，不要省略，不要寫『其餘同上』」。還是不行，就把程式碼交給另一個 AI（第 2 版）。'],
+    ['壞掉時具體描述', '說清楚哪一關、做了什麼、預期什麼、實際發生什麼（例如「第 2 關把『氵』拖進格子沒有反應，畫面也沒有提示」），一次只修一兩個問題。'],
+  ],
+  // 按「插入技術要求」時放進 prompt 的一段（對應上面的技巧）
+  techBlock: [
+    '【技術要求】',
+    '- 只用一個 HTML 檔：HTML、CSS、JavaScript 全部寫在同一個檔案裡；不要用外部套件、外部圖片、網路字型。',
+    '- 把遊戲資料（字、部件、說明）放在 JavaScript 最上面的一個陣列裡。',
+    '- 拖拉用 Pointer Events 寫，滑鼠和手指都能拖；另外也可以「先點部件、再點格子」。',
+    '- 程式碼太長的話，先做 2 關就好，確保完整、能玩；不要省略程式碼，不要寫「其餘同上」。',
+    '- 寫完請自己檢查：打開不會空白、每個按鈕和拖拉都有反應、沒有語法錯誤。',
+  ].join('\n'),
 
   // ---- 階段 1：分析每個字時的選項 ----
   formation: ['形聲', '會意', '象形', '指事', '不確定'],
@@ -331,7 +358,7 @@ window.HZ_CONFIG = {
     { name: '關卡安排', ask: '有幾關？怎麼由易到難？每一關練哪一個目標？', eg: '例：第 1 關拼常見字，第 2 關分意符聲符，最後一關挑陷阱字。' },
     { name: '回饋設計', ask: '答對、答錯時，畫面上出現什麼？', eg: '例：答錯先給提示（用我們寫的說明），再試一次；答對顯示字義、例詞；全部完成整理規律。' },
     { name: '畫面與操作', ask: '在手機、平板上也好玩嗎？字夠大嗎？', eg: '例：手機也能拖（也可以先點部件再點格子）；繁體字；漢字至少 32px；按鈕夠大。' },
-    { name: '完成標準', ask: '你們會怎麼檢查？請 AI 做完先自己對一遍。', eg: '例：每一關都要動手；字形都和我們的分析一致；能即時預覽、直接試玩。' },
+    { name: '完成標準', ask: '你們會怎麼檢查？請 AI 做完先自己對一遍。', eg: '可以按「插入試玩檢查表」：階段 3 你們會用這張表檢查遊戲，先告訴 AI，它比較會做到。' },
   ],
   // 練習題頁面 vs. 互動遊戲（學生頁面上的對照）
   notAQuiz: [
@@ -492,6 +519,9 @@ const FORMS=C.formation||['形聲','會意','象形','指事','不確定'];
 const ROLES=C.radicalRole||[];
 const MIN_CHARS=C.minChars||5;
 const HANDOFF=C.handoffTemplates||[];
+const PROMPT_TIPS=C.promptTips||[];
+const TECH_BLOCK=C.techBlock||'';
+const MUST_INCLUDE=C.mustInclude||[];
 const PROMPT_PARTS=C.promptParts||[];
 const NOT_A_QUIZ=C.notAQuiz||[];
 const EDITOR_URL='editor.html';
@@ -525,7 +555,7 @@ const PAGES=PART===1?[
   {id:'start', nav:'開始'},
   {id:'s1',    nav:'1 人工字形分析', sec:'s1'},
   {id:'ai1',   nav:'2 設計 prompt', sec:'ai1', cls:'ai'},
-  {id:'s3',    nav:'3 試玩檢查', sec:'s3'},
+  {id:'s3',    nav:'3 做遊戲、試玩', sec:'s3', cls:'ai'},
 ]:[
   {id:'recap', nav:'回顧'},
   {id:'p2',    nav:'4-1 檢視 prompt', sec:'p2'},
@@ -750,8 +780,9 @@ async function saveSection(sec,extra){
   return ok;
 }
 function showSaved(sec,server){
-  $$('[data-status="'+sec+'"]').forEach(el=>{
-    const at=S.data[sec]&&S.data[sec].at, dirty=Object.keys(S.draft).some(k=>k.startsWith(sec+'.'));
+  $$('[data-status~="'+sec+'"]').forEach(el=>{
+    const secs=el.dataset.status.split(' '), ats=secs.map(x=>S.data[x]&&S.data[x].at).filter(Boolean).sort();
+    const at=ats[ats.length-1], dirty=Object.keys(S.draft).some(k=>secs.some(x=>k.startsWith(x+'.')));
     if(!at){ el.textContent='還沒儲存'; el.className='status'+(dirty?' warn':''); return }
     if(remote()&&server===false){ el.textContent='儲存中…'; el.className='status' }
     else if(remote()){ el.textContent=(dirty?'有修改還沒儲存 · 上次 ':'已儲存 · ')+fmtTime(at); el.className='status '+(dirty?'warn':'ok') }
@@ -1074,11 +1105,16 @@ function renderStudent(){
   renderModePill(); renderRail(); renderBanner(); renderPage();
 }
 function go(i){ if(i<0||i>=PAGES.length) return; S.page=i; lsSet(LS.page,i); renderRail(); renderPage(); window.scrollTo({top:0}) }
+// 一次存好幾段：只存有修改的；都沒改就存第一段
+async function saveMany(secs){
+  const dirty=secs.filter(x=>Object.keys(S.draft).some(k=>k.startsWith(x+'.')));
+  for(const x of (dirty.length?dirty:secs.slice(0,1))) await saveSection(x);
+}
 function secDone(sec,d){
   d=d||S.data; const G=k=>getPath(d,k);
   return sec==='s1'?!!G('s1.locked')
-    : sec==='ai1'?!!(G('ai1.p1')&&MODEL_SLOTS.some(s=>G('files.'+s)||(G('shots.'+s)||[]).length||G('ai1.status'+SLOT_KEY[s])))
-    : sec==='s3'?!!G('s3.pick')
+    : sec==='ai1'?!!G('ai1.p1')
+    : sec==='s3'?!!(G('s3.pick')&&MODEL_SLOTS.some(s=>G('files.'+s)||(G('shots.'+s)||[]).length||G('ai1.status'+SLOT_KEY[s])))
     : sec==='p2'?!!((G('p2.had')||[]).length||(G('p2.bias')||[]).length||G('p2.biasNote'))
     : sec==='ai2'?!!(G('ai2.prompt')&&(G('files.v2')||(G('shots.v2')||[]).length||G('ai2.status')))
     : sec==='end'?!!G('end.share') : false;
@@ -1126,7 +1162,7 @@ const llmOf=(d,slot)=>getPath(d,'ai1.llm'+SLOT_KEY[slot])||'';
 const slotLabel=(d,slot)=>slot==='v2'?SLOT_NAME.v2:SLOT_NAME[slot]+(llmOf(d,slot)?' · '+llmOf(d,slot):'');
 const hasWork=(d,slot)=>!!(getPath(d,'files.'+slot)||(getPath(d,'shots.'+slot)||[]).length||(slot!=='v2'&&(getPath(d,'ai1.status'+SLOT_KEY[slot])||llmOf(d,slot))));
 // 網站 2 要修正的那一版：階段 3 選的；沒選就用第一個有交東西的
-const pickOf=d=>{ const p=getPath(d,'s3.pick'); return MODEL_SLOTS.includes(p)?p:(MODEL_SLOTS.find(s=>getPath(d,'files.'+s))||'a') };
+const pickOf=d=>{ const p=getPath(d,'s3.pick'); return MODEL_SLOTS.includes(p)&&hasWork(d,p)?p:(MODEL_SLOTS.slice().reverse().find(s=>getPath(d,'files.'+s))||'a') };
 
 // ====== 階段 1：人工字形分析 ======
 const notesNow=()=>val('s1.notes')||[];
@@ -1249,15 +1285,22 @@ function skeleton(){
 // prompt 框下面的自動檢查：字有沒有都放進去、有沒有要求即時預覽和 HTML
 function promptAuto(){
   const p=String(val('ai1.p1')||'');
-  if(!p.trim()) return '<p class="small muted">寫好 prompt 後，這裡會自動檢查三件事。</p>';
+  if(!p.trim()) return '<p class="small muted">寫好 prompt 後，這裡會自動檢查四件事。</p>';
   const chars=[...new Set(notesNow().map(n=>String(n.ch||'').trim()).filter(Boolean))], miss=chars.filter(c=>!p.includes(c));
   const items=[
     [chars.length&&!miss.length, !chars.length?'階段 1 還沒有分析的字':miss.length?'還沒放進 prompt 的字：'+miss.join('、'):'分析的 '+chars.length+' 個字都在 prompt 裡'],
-    [/預覽|試玩|canvas|artifact/i.test(p), /預覽|試玩|canvas|artifact/i.test(p)?'有請 AI 做成可以即時預覽、直接試玩的網頁':'還沒請 AI 做成可以即時預覽、直接試玩的網頁（複製上面「一定要寫進 prompt」那句話貼上）'],
-    [/html/i.test(p), /html/i.test(p)?'有請 AI 給完整的 HTML 程式碼':'還沒請 AI 給完整的 HTML 程式碼'],
+    [/拖|點選|動手/.test(p), /拖|點選|動手/.test(p)?'有要求學習者動手操作（拖拉或點選部件），不是練習題頁面':'還沒要求每一關都要動手操作（拖拉或點選部件）'],
+    [/預覽|試玩|canvas|artifact/i.test(p), /預覽|試玩|canvas|artifact/i.test(p)?'有請 AI 讓你們在對話視窗中互動試玩':'還沒請 AI 讓你們在對話視窗中互動試玩（複製「prompt 一定要包含這段」裡的話貼上）'],
+    [/html/i.test(p), /html/i.test(p)?'有請 AI 給可以複製的 HTML 程式碼':'還沒請 AI 給可以複製的 HTML 程式碼'],
   ];
   return `<ul class="autock">${items.map(([ok,t])=>`<li class="${ok?'ok':'no'}">${ok?'✓':'✗'} ${esc(t)}</li>`).join('')}</ul>`;
 }
+// 階段 3 的試玩檢查表，當成 prompt 的完成標準
+const checksBlock=()=>'【完成標準】做完請照這張表自己檢查一次，我們試玩時也會用它檢查：\n'+GAME_CHECKS.map(c=>'- '+c).join('\n');
+const INSERTS={skel:()=>skeleton(), data:()=>dataBlock(), tech:()=>TECH_BLOCK, checks:()=>checksBlock()};
+const INSERT_MSG={skel:'已插入九個部分的標題，括號裡的問題換成你們的內容', data:'已插入你們的字形分析', tech:'已插入技術要求', checks:'已插入試玩檢查表'};
+// 免費版也比較做得出來的技巧
+const tipsList=()=>`<ol class="small" style="margin:0;padding-left:1.3em;display:grid;gap:6px">${PROMPT_TIPS.map(([a,b])=>`<li><strong>${esc(a)}</strong>：${esc(b)}</li>`).join('')}</ol>`;
 function renderPromptAuto(){ const b=$('#promptAuto'); if(b) b.innerHTML=promptAuto() }
 // 第 2 步：交給另一個 AI 的話。程式碼很長，框裡只放一個記號，按「複製」時才換成第 1 版的 HTML。
 const CODE_MARK='〔這裡會放第 1 版的 HTML 程式碼：按下面的「複製」時自動放進去〕';
@@ -1292,17 +1335,10 @@ function resultLine(sec,d,key){
   const k=resShort(s), cls=k==='成功'?'human':k==='失敗'?'mark':'acc';
   return `<div class="small"><span class="chip ${cls}">${esc(k||'結果未選')}</span>${n?' '+esc(n):''}</div>`;
 }
-// 第 1 版、第 2 版：用哪個 AI、結果如何、HTML
-function modelBlock(slot){
-  const K=SLOT_KEY[slot];
-  return `${radios('ai1.llm'+K,'用哪個 AI？',LLMS)}
-      ${inp('ai1.ver'+K,'（選填）版本或模式','例：免費版、Gemini 2.5 Flash＋Canvas')}
-      ${radios('ai1.status'+K,'AI 做得怎麼樣？',RESULTS)}
-      ${ta('ai1.note'+K,'發生了什麼事？（選填）','例：沒辦法即時預覽、程式碼不完整、拖不動、免費次數用完、AI 先問了我們問題……','',2)}
-      ${saveBar('ai1','儲存','ai')}
-    </div>
-    ${htmlBox(slot)}`;
-}
+// 第 1 版、第 2 版：用哪個 AI；做得怎麼樣
+const whichAI=slot=>`${radios('ai1.llm'+SLOT_KEY[slot],'用哪個 AI？',LLMS)}${inp('ai1.ver'+SLOT_KEY[slot],'（選填）版本或模式','例：免費版、Gemini 2.5 Flash＋Canvas')}`;
+const howItWent=slot=>`${radios('ai1.status'+SLOT_KEY[slot],'AI 做得怎麼樣？',RESULTS)}${ta('ai1.note'+SLOT_KEY[slot],'發生了什麼事？（選填）','例：沒辦法即時預覽、程式碼不完整、拖不動、免費次數用完、AI 先問了我們問題……','',2)}`;
+const mustBox=msg=>`<div class="must"><div class="kicker warn">prompt 一定要包含這段</div>${MUST_INCLUDE.length?`<ol style="margin:0;padding-left:1.3em;display:grid;gap:4px">${MUST_INCLUDE.map(x=>`<li><strong>${esc(x)}</strong></li>`).join('')}</ol>`:''}<p class="small">${msg}</p>${reqLine()}</div>`;
 // 修正版：prompt、AI 的回覆、結果如何、HTML
 function resultBlock(sec,slot){
   return `<div class="card ai stack">
@@ -1320,7 +1356,7 @@ function resultBlock(sec,slot){
     ${htmlBox(slot)}`;
 }
 const derived=(name,tag)=>`<${tag||'div'} class="stack" data-derived="${name}">${DERIVED[name]()}</${tag||'div'}>`;
-const FLOW_TEXT={1:'不問 AI，自己拆字、分析、歸納規律',2:'自己設計 prompt，用一個 AI 做出遊戲，再換一個 AI 修正',3:'試玩、檢查，找出 AI 的字形錯誤',4:'一次指出一兩個問題，請 AI 修正',5:'AI 做不到、要靠我們的是什麼'};
+const FLOW_TEXT={1:'不問 AI，自己拆字、分析、歸納規律',2:'用引導和查核表，自己設計 prompt',3:'一個 AI 做出遊戲、換一個 AI 修正，交 prompt 和 HTML，試玩檢查',4:'一次指出一兩個問題，請 AI 修正',5:'AI 做不到、要靠我們的是什麼'};
 
 function renderPage(){
   const el=$('#pageBody'); if(!el) return;
@@ -1339,7 +1375,7 @@ function renderPage(){
       <div class="card soft stack"><strong>規則</strong>
         <ul style="margin:0;padding-left:1.2em" class="small">
           <li>階段 1 <strong>不能問 AI</strong>，可以查字典。分析完要先「鎖定」，才能進到階段 2。</li>
-          <li>階段 2 的 prompt 要你們自己寫，網站只提供引導和查核表。免費版的 AI 就可以：先用一個 AI（例如 Gemini）做出完整的遊戲，再把程式碼交給另一個 AI（例如 Claude、ChatGPT）修正。</li>
+          <li>階段 2 的 prompt 要你們自己寫，網站只提供引導、技巧和查核表。階段 3 用免費版的 AI 就可以：先用一個 AI（例如 Gemini）做出完整的遊戲，再把程式碼交給另一個 AI（例如 Claude、ChatGPT）修正；每一版都交 prompt 和 HTML。</li>
           <li>每一頁寫完記得按「儲存」。有人儲存後，組員的畫面會自動更新；框線變橘色＝還沒儲存。</li>
           <li>可以分工：不同人同時分析不同的字都沒問題。同一格請一個人打字就好。</li>
           <li>階段 4、5 在網站 2，老師會告訴你們什麼時候打開。</li>
@@ -1385,22 +1421,17 @@ function renderPage(){
     } else {
       const nChars=new Set(notesNow().map(n=>String(n.ch||'').trim()).filter(Boolean)).size;
       h=`<div class="page">
-        ${head('階段 2 · 全組一起','設計 prompt，請 AI 做一個遊戲',stageMin(2),'ai')}
+        ${head('階段 2 · 全組一起','設計你們的遊戲 prompt',stageMin(2),'ai')}
         <div class="card stack">
           <p><strong>任務：</strong>自己寫一段 prompt，引導 AI 用你們分析的<strong>全部 ${nChars} 個字</strong>，做出<strong>一個</strong>華語學習者可以動手玩的部件遊戲（例如把部件拖進格子拼成字）。不是一頁選擇題，也不是檢討題目。</p>
           <div class="steps">
-            <div><b>設計 prompt</b><span class="small muted">用下面的引導想清楚遊戲的元素，自己寫，寫完用查核表檢查。</span></div>
-            <div><b>第 1 版</b><span class="small muted">貼給一個 AI（例如 Gemini），做出完整的遊戲程式碼，在畫面上即時預覽、試玩。</span></div>
-            <div><b>第 2 版</b><span class="small muted">把程式碼交給另一個 AI（例如 Claude、ChatGPT），請它修正程式碼，或幫忙改 prompt。</span></div>
+            <div><b>設計 prompt</b><span class="small muted">這一頁：看引導、寫 prompt、用查核表檢查。</span></div>
+            <div><b>第 1 版</b><span class="small muted">階段 3：貼給一個 AI（例如 Gemini），做出完整的遊戲，交 prompt 和 HTML。</span></div>
+            <div><b>第 2 版</b><span class="small muted">階段 3：換一個 AI（例如 Claude、ChatGPT）修正程式碼或 prompt。</span></div>
             <div><b>試玩、檢查</b><span class="small muted">階段 3：字形對不對？好不好玩？</span></div>
           </div>
         </div>
-        <div class="must">
-          <div class="kicker warn">一定要寫進 prompt</div>
-          <p><strong>請 AI 把遊戲做成可以在畫面上即時預覽、直接互動試玩的網頁，並給完整的 HTML 程式碼。</strong>這樣你們才能馬上玩玩看，也才能把程式碼交給下一個 AI 或老師。可以直接複製這句話：</p>
-          ${reqLine()}
-          <p class="small">免費版的 Gemini、ChatGPT 可以開啟 Canvas，Claude 會用 Artifact，都能在對話旁邊直接預覽、試玩。找不到預覽的話，把程式碼貼到 <a href="${EDITOR_URL}" target="_blank" rel="noopener">HTML 編輯器</a> 也能玩。</p>
-        </div>
+        ${mustBox('自由嘗試、自己寫 prompt 都沒關係，但這幾點一定要寫進去，下面這段可以直接複製。這樣你們才能馬上在對話視窗裡玩玩看，也才能把程式碼交給下一個 AI 或老師。免費版的 Gemini、ChatGPT 可以開啟 Canvas，Claude 會用 Artifact；對話視窗裡玩不了的話，把程式碼貼到階段 3 或 <a href="'+EDITOR_URL+'" target="_blank" rel="noopener">HTML 編輯器</a> 也能玩。')}
         <div class="card stack">
           <h3>設計前先想：互動遊戲有哪些元素？</h3>
           <p class="small">只說「幫我做一個部件遊戲」，AI 多半會做出一頁選擇題。下面九個部分是好的遊戲 prompt 通常會交代的事，<strong>寫什麼、怎麼寫由你們決定</strong>——你們的字形知識才是遊戲對不對的關鍵。</p>
@@ -1408,50 +1439,70 @@ function renderPage(){
           ${NOT_A_QUIZ.length?`<div class="scroll"><table class="vs"><tr><th>練習題頁面（不要這樣）</th><th>互動遊戲（要這樣）</th></tr>${NOT_A_QUIZ.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table></div>`:''}
           ${t.culture?`<p class="small muted">（選填）想加文化延伸？可以請 AI 加一個小知識卡或小關卡，內容只用這段：${esc(t.culture)}</p>`:''}
         </div>
+        ${PROMPT_TIPS.length?`<div class="card soft stack"><h3>免費版 AI 也比較做得出來的技巧</h3><p class="small muted">沒有保證一定成功的寫法，但這些做法能明顯提高成功的機會。前幾項可以用「插入技術要求」一次放進 prompt。</p>${tipsList()}</div>`:''}
         <div class="card ai stack">
           <div class="kicker ai">設計 prompt</div><h3>寫下你們的 prompt</h3>
-          <p class="small">可以從空白開始寫，也可以先插入九個部分的標題再一段一段填。「內容資料」可以直接插入你們的字形分析。</p>
-          <div class="row"><button type="button" class="btn sm ghost" data-ins="skel">插入九個部分的標題</button><button type="button" class="btn sm ghost" data-ins="data">插入我們的字形分析</button></div>
-          ${ta('ai1.p1','我們的 prompt','寫好、改好，再整段複製貼給 AI。','例：你是華語教學遊戲設計師。請幫我們做一個給初級學習者玩的「'+t.rad+'」部部件遊戲……',14)}
+          <p class="small">可以從空白開始寫，也可以先插入九個部分的標題再一段一段填。下面的按鈕會把內容插在游標的位置。</p>
+          <div class="row"><button type="button" class="btn sm ghost" data-ins="skel">插入九個部分的標題</button><button type="button" class="btn sm ghost" data-ins="data">插入我們的字形分析</button><button type="button" class="btn sm ghost" data-ins="tech">插入技術要求</button><button type="button" class="btn sm ghost" data-ins="checks">插入試玩檢查表</button></div>
+          ${ta('ai1.p1','我們的 prompt','寫好、改好，到階段 3 整段複製貼給 AI。','例：你是華語教學遊戲設計師。請幫我們做一個給初級學習者玩的「'+t.rad+'」部部件遊戲……',14)}
           <div class="row"><button type="button" class="btn sm ghost" data-copyk="ai1.p1">複製我們的 prompt</button></div>
           <div class="stack" style="gap:4px"><span class="small muted">自動檢查</span><div id="promptAuto">${promptAuto()}</div></div>
           ${checks('ai1.pcheck','查核表：我們的 prompt 有寫到哪些？',CHECKLIST,'不用每一項都有，但每少一項，想想 AI 會不會自己亂猜。')}
           ${saveBar('ai1','儲存 prompt','ai')}
         </div>
-        <details class="card ai" open><summary class="row between" style="cursor:pointer"><span><span class="kicker ai">第 1 步</span><h3>貼給一個 AI，做出第 1 版</h3></span><span class="small muted">${esc(llmOf(S.data,'a'))}</span></summary>
-          <div class="stack" style="margin-top:12px">
-          <p class="small">把 prompt 整段貼給一個 AI（例如 Gemini 開 Canvas），請它做出<strong>完整的靜態網頁 HTML 程式碼</strong>，在畫面上即時預覽、動手試玩。玩過覺得可以，就把程式碼交到下面。</p>
-          ${modelBlock('a')}
-        </details>
-        <details class="card ai" ${hasWork(S.data,'b')||hasWork(S.data,'a')?'open':''}><summary class="row between" style="cursor:pointer"><span><span class="kicker ai">第 2 步 · 建議</span><h3>換一個 AI，修正成第 2 版</h3></span><span class="small muted">${esc(llmOf(S.data,'b'))}</span></summary>
-          <div class="stack" style="margin-top:12px">
-          <p class="small">免費版常有次數限制，或第 1 版有地方壞掉。把你們的 prompt 和第 1 版的程式碼交給<strong>另一個 AI</strong>（例如 Claude、ChatGPT）：可以請它直接修正程式碼，也可以先請它幫忙看 prompt 哪裡沒說清楚，再用改好的 prompt 做。</p>
-          <div class="row">${HANDOFF.map((x,i)=>`<button type="button" class="btn ai sm" data-handoff="${i}">${esc(x.name)} ↓</button>`).join('')}</div>
-          ${ta('ai1.p2','交給第二個 AI 的話（可以直接修改）','把「（ ）」裡的地方填好。第 1 版的程式碼很長，框裡只放一個記號，按「複製」時會自動放進去。','',10)}
-          <div class="row"><button type="button" class="btn sm ghost" data-copyhandoff>複製（含第 1 版的程式碼）</button></div>
-          ${modelBlock('b')}
-        </details>
-        <div class="card soft row between"><span class="small">交好了？到階段 3 試玩、檢查。</span><button class="btn ghost sm" data-jump="s3">前往階段 3 →</button></div>
+        <div class="card soft row between"><span class="small">寫好了？到階段 3 貼給 AI、交 prompt 和遊戲。</span><button class="btn ghost sm" data-jump="s3">前往階段 3 →</button></div>
       </div>`;
     }
   }
   else if(p.id==='s3'){
-    const shown=MODEL_SLOTS.filter(s=>s==='a'||hasWork(S.data,s));
+    const checkBlock=slot=>`<div class="card stack" style="background:var(--surface2)"><h3>試玩檢查：${SLOT_NAME[slot]}做到了哪些？</h3><p class="small muted">在上面的預覽（或放大）實際玩一次，也請一位組員用手機或平板試拖拉。</p>${checks('s3.ok'+SLOT_KEY[slot],'',GAME_CHECKS)}</div>`;
     h=`<div class="page">
-      ${head('階段 3 · 全組一起','試玩與檢查',stageMin(3))}
-      <p>把你們的遊戲實際玩一次（點預覽可以放大操作），也請一位組員用手機或平板試試看能不能拖。有第 2 版的話，兩版都玩，看看換一個 AI 修正後，哪裡變好、哪裡變差。你們是老師，AI 是助手。</p>
+      ${head('階段 3 · 全組一起','請 AI 做遊戲、試玩檢查',stageMin(3),'ai')}
+      <p>把階段 2 的 prompt 貼給 AI，再把 AI 給的 HTML 程式碼貼回來，這裡就能預覽、直接試玩。每一版都交 <strong>prompt</strong>、<strong>HTML</strong>，並做<strong>試玩檢查</strong>。你們是老師，AI 是助手。</p>
       <details class="card human help"><summary>打開你們的字形分析對照</summary><div class="stack" style="margin-top:10px">${derived('ours')}</div></details>
-      ${locked?'':`<div class="card soft row between"><span class="small">還沒鎖定分析。請先到階段 2 鎖定，再請 AI 做遊戲。</span><button class="btn ghost sm" data-jump="ai1">前往階段 2 →</button></div>`}
-      <div class="models ${shown.length<2?'one':''}">${shown.map(s=>`<div class="card stack">
-        <div class="row between"><strong>${esc(slotLabel(S.data,s))}</strong>${resultLine('ai1',S.data,SLOT_KEY[s])}</div>
-        ${pvBox(gid,s,true)}
-        ${checks('s3.ok'+SLOT_KEY[s],'這個遊戲做到了哪些？',GAME_CHECKS)}
-      </div>`).join('')}</div>
-      <p class="small muted">還沒交、或想重傳？回階段 2。</p>
-      ${editorCard('想自己看程式碼、改幾個字試試看？預覽下面有「用編輯器修改」，也可以直接打開編輯器。')}
+      ${locked?'':`<div class="card soft row between"><span class="small">還沒鎖定分析、寫 prompt。請先到階段 2。</span><button class="btn ghost sm" data-jump="ai1">前往階段 2 →</button></div>`}
+      <details class="card ai" open><summary class="row between" style="cursor:pointer"><span><span class="kicker ai">第 1 版</span><h3>貼給一個 AI，交 prompt 和遊戲</h3></span><span class="small muted">${esc(llmOf(S.data,'a'))}</span></summary>
+        <div class="stack" style="margin-top:12px">
+          <ol class="todo ai">
+            <li><div><strong>複製下面的 prompt，貼給一個 AI。</strong><br><span class="small muted">例如 Gemini 開 Canvas；ChatGPT 開 Canvas；Claude 會用 Artifact。</span></div></li>
+            <li><div><strong>在 AI 的畫面上先玩玩看。</strong><br><span class="small muted">做不出來、程式碼被截斷？看最下面的技巧，或直接做第 2 版。</span></div></li>
+            <li><div><strong>把 AI 給的 HTML 程式碼貼到下面（或上傳檔案），這裡就能預覽、試玩。</strong></div></li>
+            <li><div><strong>勾選試玩檢查，按「儲存」。</strong></div></li>
+          </ol>
+          ${mustBox('貼給 AI 之前，確認 prompt 裡有這幾點（沒有的話，複製下面這段貼上）：')}
+          ${ta('ai1.p1','交這一版用的 prompt','就是階段 2 寫的；貼給 AI 前有改，請改成實際用的那一段。','',8)}
+          <div class="row"><button type="button" class="btn sm ghost" data-copyk="ai1.p1">複製 prompt</button></div>
+          <div id="promptAuto">${promptAuto()}</div>
+          ${whichAI('a')}
+        </div>
+        ${htmlBox('a')}
+        <div class="stack" style="margin-top:12px">
+          ${howItWent('a')}
+          ${checkBlock('a')}
+          ${saveBar('ai1 s3','儲存第 1 版','ai')}
+        </div>
+      </details>
+      <details class="card ai" ${hasWork(S.data,'b')||hasWork(S.data,'a')?'open':''}><summary class="row between" style="cursor:pointer"><span><span class="kicker ai">第 2 版 · 建議</span><h3>換一個 AI 修正，交 prompt 和遊戲</h3></span><span class="small muted">${esc(llmOf(S.data,'b'))}</span></summary>
+        <div class="stack" style="margin-top:12px">
+          <p class="small">免費版常有次數限制，或第 1 版有地方壞掉。把你們的 prompt 和第 1 版的程式碼交給<strong>另一個 AI</strong>（例如 Claude、ChatGPT）：可以請它直接修正程式碼，也可以先請它幫忙看 prompt 哪裡沒說清楚，再用改好的 prompt 做。</p>
+          <div class="row">${HANDOFF.map((x,i)=>`<button type="button" class="btn ai sm" data-handoff="${i}">${esc(x.name)} ↓</button>`).join('')}</div>
+          ${ta('ai1.p2','交這一版用的 prompt（給第二個 AI 的話）','把「（ ）」裡的地方填好。第 1 版的程式碼很長，框裡只放一個記號，按「複製」時會自動放進去。','',10)}
+          <div class="row"><button type="button" class="btn sm ghost" data-copyhandoff>複製（含第 1 版的程式碼）</button></div>
+          ${whichAI('b')}
+        </div>
+        ${htmlBox('b')}
+        <div class="stack" style="margin-top:12px">
+          ${howItWent('b')}
+          ${checkBlock('b')}
+          ${saveBar('ai1 s3','儲存第 2 版','ai')}
+        </div>
+      </details>
+      ${PROMPT_TIPS.length?`<details class="card soft help"><summary>AI 做不出來、程式碼被截斷、拖不動？免費版 AI 的技巧</summary><div style="margin-top:10px">${tipsList()}</div></details>`:''}
+      ${editorCard('想自己看程式碼、改幾個字試試看？預覽上面有「用編輯器修改」，也可以直接打開編輯器。')}
       <div class="card stack">
+        <h3>比較與選擇</h3>
         ${ta('s3.errors','AI 在字形上出了什麼錯？','改了你們的分析、拆錯部件、把聲符說成意思、編字源、加了你們沒給的字、漏了你們的字……寫出是哪一版、哪一個字。','例：第 1 版說「灬」都是火，把「魚」也放進來了；第 2 版改好了。',3)}
-        ${radiosKV('s3.pick','要拿哪一版進到網站 2 修正？',shown.map(s=>[s,slotLabel(S.data,s)]))}
+        ${radiosKV('s3.pick','要拿哪一版進到網站 2 修正？',MODEL_SLOTS.map(s=>[s,SLOT_NAME[s]]),'沒有做第 2 版的話，選第 1 版。')}
         ${ta('s3.why','為什麼選這一版？','','',2)}
         ${ta('s3.rethink','AI 有沒有提醒你們沒想到的地方？你們想修改自己的分析嗎？','','',2)}
         ${saveBar('s3')}
@@ -1534,13 +1585,13 @@ function renderPage(){
   $$('[data-ins]',el).forEach(b=>b.addEventListener('mousedown',e=>e.preventDefault()));
   $$('[data-ins]',el).forEach(b=>b.addEventListener('click',()=>{
     const box=$('[data-k="ai1.p1"]',el); if(!box) return;
-    const add=b.dataset.ins==='skel'?skeleton():dataBlock(), v=box.value;
+    const add=(INSERTS[b.dataset.ins]||INSERTS.data)(), v=box.value;
     const at=Math.min(v.length,document.activeElement===box?box.selectionStart:(box.dataset.caret!=null?+box.dataset.caret:v.length));
     const pre=v.slice(0,at), post=v.slice(at), sep=s=>s&&!/\n\n$/.test(s)?(/\n$/.test(s)?'\n':'\n\n'):'';
     const text=pre+sep(pre)+add+(post&&!/^\n/.test(post)?'\n\n':'')+post;
     box.value=text; setDraft('ai1.p1',text); box.classList.add('dirty'); showSaved('ai1'); renderPromptAuto();
     const pos=(pre+sep(pre)+add).length; box.focus(); box.setSelectionRange(pos,pos);
-    toast(b.dataset.ins==='skel'?'已插入九個部分的標題，括號裡的問題換成你們的內容':'已插入你們的字形分析');
+    toast(INSERT_MSG[b.dataset.ins]||'已插入');
   }));
   const p1box=$('[data-k="ai1.p1"]',el); if(p1box) ['keyup','click','blur'].forEach(ev=>p1box.addEventListener(ev,()=>{ p1box.dataset.caret=p1box.selectionStart }));
   $$('[data-handoff]',el).forEach(b=>b.addEventListener('click',()=>{
@@ -1563,7 +1614,7 @@ function renderPage(){
     const ev=(f.type==='radio'||f.type==='checkbox')?'change':'input';
     f.addEventListener(ev,()=>{ const k=f.dataset.k; setDraft(k,readField(k,el)); if(f.type!=='radio'&&f.type!=='checkbox') f.classList.add('dirty'); showSaved(k.split('.')[0]); if(k==='ai1.p1') renderPromptAuto() });
   });
-  $$('[data-save]',el).forEach(b=>b.addEventListener('click',()=>saveSection(b.dataset.save)));
+  $$('[data-save]',el).forEach(b=>b.addEventListener('click',()=>saveMany(b.dataset.save.split(' '))));
   renderAddBar(); renderNotes();
   SECS.forEach(s=>showSaved(s));
   SLOTS.forEach(slot=>{ const b=$('#hb-'+slot); if(b) b.dataset.sig='' });
@@ -1605,7 +1656,7 @@ function renderTeacherStageBar(){
   const st=STAGES.find(s=>s.n===cur); if(st) tickClass(S.cls.stageStartedAt?new Date(S.cls.stageStartedAt).getTime():null,st.min);
 }
 const gdoc=g=>S.t.groups['g'+g]||{};
-const DOTS=[['分析','s1'],['AI 第一輪','ai1'],['試玩','s3'],['反思','p2'],['修正','ai2'],['一句話','end']];
+const DOTS=[['分析','s1'],['prompt','ai1'],['做遊戲試玩','s3'],['反思','p2'],['修正','ai2'],['一句話','end']];
 const CLASS=()=>Array.from({length:TOTAL_GROUPS},(_,i)=>i+1);
 function bars(items,total){
   return `<div class="bars">${items.map(([label,c])=>`<div class="b"><span>${esc(label)}</span><span class="track"><span class="fill" style="display:block;width:${total?Math.round(c/total*100):0}%"></span></span><span class="num">${c}/${total}</span></div>`).join('')}</div>`;
@@ -1647,7 +1698,7 @@ function renderTeacherBody(){
     const cell=(g,test)=>{ const d=gdoc(g), tx=themeFor(g); return `<button class="gcell ${test?'test':''}" data-g="${g}"><div class="n">${test?'🧪 測試組':'第 '+g+' 組'} · ${esc(tx.rad)}</div><div class="small muted">${esc(themeLabel(tx))}${d.updatedAt?' · '+fmtTime(d.updatedAt):''}${test?' · 不列入統計':''}</div><div class="dots" title="${DOTS.map(x=>x[0]).join(' / ')}">${DOTS.map(([,s])=>`<span class="${secDone(s,d)?'on':''}"></span>`).join('')}</div></button>` };
     el.innerHTML=`<div class="card stack">
       <h2>學生網址</h2>
-      ${PART_URL[1]||PART_URL[2]?`<div class="qrs">${[1,2].map(n=>PART_URL[n]?`<div class="qr"><div class="code" data-qr="${esc(PART_URL[n])}"></div><div class="stack" style="gap:6px;min-width:0"><strong>網站 ${n}</strong><span class="small muted">${n===1?'階段 1–3：字形分析、設計 prompt、試玩檢查':'階段 4–5：回饋修正、一句話'}</span><a class="small" href="${esc(PART_URL[n])}" target="_blank" rel="noopener" style="word-break:break-all">${esc(PART_URL[n])}</a><button class="btn sm ghost" data-copyurl="${n}" style="align-self:flex-start">複製網址</button></div></div>`:'').join('')}</div>`
+      ${PART_URL[1]||PART_URL[2]?`<div class="qrs">${[1,2].map(n=>PART_URL[n]?`<div class="qr"><div class="code" data-qr="${esc(PART_URL[n])}"></div><div class="stack" style="gap:6px;min-width:0"><strong>網站 ${n}</strong><span class="small muted">${n===1?'階段 1–3：字形分析、設計 prompt、做遊戲試玩':'階段 4–5：回饋修正、一句話'}</span><a class="small" href="${esc(PART_URL[n])}" target="_blank" rel="noopener" style="word-break:break-all">${esc(PART_URL[n])}</a><button class="btn sm ghost" data-copyurl="${n}" style="align-self:flex-start">複製網址</button></div></div>`:'').join('')}</div>`
         :'<p class="small muted">還沒設定網址：推上 GitHub Pages 後，把兩個網址填進 content/config.js 的 part1Url、part2Url。</p>'}
     </div>
     <div class="card stack">
