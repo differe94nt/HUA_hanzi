@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HTML 編輯器</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
+<style>
+[hidden]{display:none!important}
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --surface2:#e8edf1; --fg:#17212b; --muted:#566271; --line:#d0d8e0;
+  --accent:#1d5f7a; --accent-fg:#ffffff; --accent-soft:#d9eaf2; --ai:#6b3fb8; --warn:#9a5b00; --warn-soft:#fbefd9; --ok:#2e7d32;
+  --code-bg:#fbfcfd;
+  --font-body:"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+  --font-display:"Noto Serif TC","Songti TC","PMingLiU",Georgia,serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#121820; --surface:#1b222b; --surface2:#252e39; --fg:#e9eef3; --muted:#9ba7b4; --line:#34404c;
+  --accent:#6fb6d4; --accent-fg:#0f1a21; --accent-soft:#1d3540; --ai:#c4a7f5; --warn:#f0b24a; --warn-soft:#3d2e14; --ok:#7ad48a;
+  --code-bg:#161c24; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#121820; --surface:#1b222b; --surface2:#252e39; --fg:#e9eef3; --muted:#9ba7b4; --line:#34404c;
+  --accent:#6fb6d4; --accent-fg:#0f1a21; --accent-soft:#1d3540; --ai:#c4a7f5; --warn:#f0b24a; --warn-soft:#3d2e14; --ok:#7ad48a;
+  --code-bg:#161c24; color-scheme:dark }
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column}
+button,input,select{font:inherit}
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand h1{font-family:var(--font-display);font-size:1.2rem;margin:0;white-space:nowrap}
+.brand span{font-size:.8rem;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-fg);border-radius:8px;padding:6px 12px;font-weight:600;font-size:.85rem;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:focus-visible,.seg button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--fg);padding:5px 10px;font-size:.82rem;cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--accent-fg)}
+.fname{width:12em;max-width:40vw;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--surface);color:var(--fg);font-size:.85rem}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+.pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.pane+.pane{border-left:1px solid var(--line)}
+.phead{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 12px;background:var(--surface2);font-size:.82rem;color:var(--muted);flex-wrap:wrap}
+.phead strong{color:var(--fg)}
+.code{flex:1;min-height:0;display:flex;background:var(--code-bg)}
+.gutter{padding:12px 8px 12px 12px;text-align:right;color:var(--muted);font-family:var(--mono);font-size:13px;line-height:1.55;user-select:none;overflow:hidden;white-space:pre;min-width:3.2em;border-right:1px solid var(--line)}
+#src{flex:1;min-width:0;border:0;resize:none;padding:12px;background:transparent;color:var(--fg);font-family:var(--mono);font-size:13px;line-height:1.55;tab-size:2;white-space:pre;overflow:auto}
+#src:focus-visible{outline:none}
+.stage{flex:1;min-height:0;background:var(--surface2);display:flex;justify-content:center;align-items:stretch;overflow:auto;padding:12px}
+.stage iframe{border:1px solid var(--line);border-radius:8px;background:#fff;width:100%;height:100%;min-height:360px;transition:width .2s}
+.stage.phone iframe{width:390px;flex:0 0 390px}
+.stage.tablet iframe{width:820px;flex:0 0 820px}
+.drop{position:fixed;inset:0;background:rgba(10,14,20,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.3rem;z-index:20;pointer-events:none}
+.help{background:var(--surface);border-top:1px solid var(--line);padding:8px 16px;font-size:.85rem}
+.help summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.help ul{margin:6px 0 0;padding-left:1.3em;color:var(--muted)}
+.help code{font-family:var(--mono);background:var(--surface2);padding:0 4px;border-radius:4px;color:var(--fg)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.status{font-size:.78rem;color:var(--muted)}
+.credit{font-size:.75rem;color:var(--muted);text-align:center;padding:6px 16px 10px;overflow-wrap:anywhere}
+.credit a{color:var(--accent)}
+.tabs{display:none}
+@media (max-width:820px){
+  main{grid-template-columns:minmax(0,1fr)}
+  .pane+.pane{border-left:0}
+  .tabs{display:inline-flex}
+  body[data-view="code"] #pvPane, body[data-view="preview"] #codePane{display:none}
+  .widths{display:none}
+  .stage{padding:8px}
+  .stage iframe,.stage.phone iframe,.stage.tablet iframe{width:100%;flex:1 1 auto}
+}
+@media (prefers-reduced-motion:reduce){ .stage iframe,.toast{transition:none} }
+</style>
+</head>
+<body data-view="code">
+<header class="top">
+  <div class="brand"><h1>HTML 編輯器</h1><span>打開 AI 做的遊戲，改程式碼，右邊馬上看到結果</span></div>
+  <div class="row">
+    <button class="btn ghost" id="btnOpen" title="打開電腦或平板裡的 .html 檔">📂 開啟檔案</button>
+    <input type="file" id="file" accept=".html,.htm,text/html" hidden>
+    <input class="fname" id="fname" aria-label="下載的檔名" value="我的遊戲.html">
+    <button class="btn" id="btnSave">⬇ 下載 HTML</button>
+    <button class="btn ghost" id="btnCopy">複製程式碼</button>
+    <span class="seg tabs" role="tablist" aria-label="切換畫面"><button id="tabCode" class="on">程式碼</button><button id="tabPv">預覽</button></span>
+  </div>
+</header>
+<main>
+  <section class="pane" id="codePane" aria-label="程式碼">
+    <div class="phead"><span><strong>程式碼</strong> · <span id="stat">0 行</span></span>
+      <span class="row"><button class="btn ghost" id="btnClean" title="AI 的回覆連說明一起貼上時，只留下 HTML 程式碼">只留下 HTML</button><button class="btn ghost" id="btnNew">清空／範例</button></span></div>
+    <div class="code"><div class="gutter" id="gutter" aria-hidden="true">1</div><textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="HTML 程式碼" placeholder="把 HTML 程式碼貼在這裡，或按「開啟檔案」、把 .html 檔拖進來。"></textarea></div>
+  </section>
+  <section class="pane" id="pvPane" aria-label="預覽">
+    <div class="phead"><span><strong>預覽</strong> · <span class="status" id="pvStat">可以直接操作</span></span>
+      <span class="row"><span class="seg widths" role="group" aria-label="預覽寬度"><button data-w="phone">手機</button><button data-w="tablet">平板</button><button data-w="full" class="on">電腦</button></span>
+        <label class="status"><input type="checkbox" id="auto" checked> 自動更新</label><button class="btn ghost" id="btnRun">▶ 重新執行</button><button class="btn ghost" id="btnFull">全螢幕</button></span></div>
+    <div class="stage" id="stage"><iframe id="pv" title="網頁預覽" sandbox="allow-scripts allow-forms allow-modals allow-popups" referrerpolicy="no-referrer"></iframe></div>
+  </section>
+</main>
+<details class="help">
+  <summary>第一次用？可以怎麼改</summary>
+  <ul>
+    <li>想改畫面上的字：在程式碼裡找到那段文字（電腦按 ⌘F／Ctrl+F 搜尋），直接改。</li>
+    <li>想改字的大小或顏色：找 <code>font-size</code>、<code>color</code>、<code>background</code> 後面的數字或顏色。</li>
+    <li>改壞了？按 ⌘Z／Ctrl+Z 復原；或把那一段貼給 AI，請它只修那個地方。</li>
+    <li>改好了按「下載 HTML」存檔，再回任務單上傳；也可以「複製程式碼」貼回任務單。</li>
+    <li>程式碼只存在這台裝置（關掉再開還在），不會傳給別人。預覽在沙盒裡執行，碰不到這個網站。</li>
+  </ul>
+</details>
+<div id="credit"></div>
+<div class="drop" id="drop" hidden>放開，打開這個 HTML 檔</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+// =====================================================================
+//  部件拼拼看：用字形知識引導 AI 做互動學習遊戲 · 課堂設定檔
+//  這是唯一需要編輯的檔案。改完後執行 `python3 build.py`，
+//  dist/part1.html（網站 1）與 dist/part2.html（網站 2）會自動更新。
+//  （直接用瀏覽器開 src/tasks.html 也會讀到這裡的設定；加 ?part=2 看網站 2。）
+// =====================================================================
+window.HZ_CONFIG = {
+
+  // ---- 基本 ----
+  title: '部件拼拼看',
+  subtitle: '用字形知識引導 AI 做互動學習遊戲',
+  teacherCode: 'hanzi2026',        // 教師端通關碼
+  totalGroups: 15,                 // 全班組數（一組一個主題）
+  // 階段 1 可以查的字典（不能問 AI）
+  dictLinks: [
+    ['教育部異體字字典', 'https://dict.variants.moe.edu.tw/'],
+    ['教育部重編國語辭典修訂本', 'https://dict.revised.moe.edu.tw/'],
+  ],
+  // 網站最下方的設計者資訊（每一頁都有，學生端與教師端都會顯示）
+  author: {
+    name: '王伯雅',
+    email: 'differe94nt@gmail.com',
+    links: [
+      ['個人網站', 'https://diff94.github.io/'],
+      ['現職網站', 'https://ntu-chai.github.io/#team'],
+    ],
+  },
+  // 教師端 QR code 連到的兩個學生網址（推上 GitHub Pages 後填）
+  part1Url: 'https://differe94nt.github.io/HUA_hanzi/dist/part1.html',
+  part2Url: 'https://differe94nt.github.io/HUA_hanzi/dist/part2.html',
+
+  // ---- 學生答案要存到哪裡 ----
+  // 填了 Google Apps Script 網址：答案存到你的 Google 試算表，HTML 成品與截圖存到你的雲端硬碟
+  // （設定步驟見 backend/README.md）。空白：只存在學生自己的裝置，最後用「複製本組答案」交卷。
+  sheetEndpoint: 'https://script.google.com/macros/s/AKfycbxcKZuZjOmfo6Fcx76kds22MQx6eVkOhnk_ME1s3OmSL-9Jlchh3NgnIjBVxwfZITe5/exec',   // 例：'https://script.google.com/macros/s/XXXX/exec'
+  sheetPollSeconds: 8,
+
+  // ---- 階段（教師端「通知全班目前階段」與學生端橫幅）----
+  // part：在哪一個網站。1–3 在網站 1，4–5 在網站 2。開場說明 2 分鐘不列在這裡。
+  stages: [
+    { n: 1, title: '人工字形分析', min: 10, part: 1 },
+    { n: 2, title: '引導 AI 做遊戲', min: 10, part: 1 },
+    { n: 3, title: '試玩與比較', min: 6, part: 1 },
+    { n: 4, title: '回饋修正', min: 8, part: 2 },
+    { n: 5, title: '學到的一件事情', min: 2, part: 2 },
+  ],
+
+  // ---- 每一步 prompt 最後一定要加的一句話（學生可以一鍵複製）----
+  requiredLine: '最後，請把做好的遊戲存成一個完整的 HTML 檔讓我下載；如果沒辦法下載，請給我一段完整、可以直接複製的 HTML 程式碼（從 <!DOCTYPE html> 一直到 </html>）。',
+
+  // ---- 階段 1：分析每個字時的選項 ----
+  formation: ['形聲', '會意', '象形', '指事', '不確定'],
+  radicalRole: [
+    '表示字義的類別（本義就和部首有關）',
+    '和字義有關，但意思已經引申或抽象化',
+    '只是字典歸部，和字義沒有關係',
+    '部首在這裡表示讀音',
+    '不確定',
+  ],
+  minChars: 5,                     // 至少分析幾個字才能鎖定
+
+  // ---- 階段 2：學習者程度 ----
+  levels: ['初級', '中級', '高級'],
+
+  // ---- 階段 2：互動遊戲 prompt 的九個部分（學生頁面上的說明；who＝誰負責這一部分）----
+  promptParts: [
+    { name: '角色與對象', why: '誰來做、給誰玩、什麼程度。', who: '你們選程度' },
+    { name: '學習目標', why: '玩完要學會什麼。遊戲是手段，不是目的。', who: '你們勾選' },
+    { name: '內容資料', why: '你們的字形分析。AI 只能用這份，錯了要先問。', who: '來自階段 1' },
+    { name: '核心玩法', why: '學習者「動手」做什麼：拖、點、組、分類。', who: '你們勾選' },
+    { name: '遊戲循環', why: '任務 → 操作 → 馬上回饋 → 得分、進度 → 下一題。', who: '範本，可改' },
+    { name: '關卡安排', why: '由易到難，每一關練一個目標，陷阱字放最後。', who: '依玩法產生，可改' },
+    { name: '回饋設計', why: '答錯先給提示、讓他再試；答對補充字義和例詞。', who: '範本，可改' },
+    { name: '畫面與操作', why: '手機也能拖、字夠大、繁體字、一個 HTML 檔。', who: '範本，可改' },
+    { name: '完成標準', why: '告訴 AI 你們會怎麼檢查，請它做完先自己對一遍。', who: '範本，可改' },
+  ],
+  // 練習題頁面 vs. 互動遊戲（學生頁面上的對照）
+  notAQuiz: [
+    ['一題一題選答案', '動手拖拉、組合部件'],
+    ['按「送出」才知道對錯', '每一步馬上有回饋'],
+    ['錯了就扣分、看答案', '錯了先給線索，再試一次'],
+    ['最後只顯示分數', '有關卡、進度，越玩越難'],
+  ],
+
+  // ---- 階段 2：學習目標（可複選，會放進 prompt）----
+  goals: [
+    '看到部件，猜得出字的意義類別',
+    '分辨哪個部件表示意思、哪個表示讀音',
+    '用部件組出正確的字，並認得例詞',
+    '認出陷阱字：有這個部首，意思卻和部首無關',
+  ],
+
+  // ---- 階段 2：遊戲玩法（可複選，會放進 prompt；照這個順序排成關卡，由易到難）----
+  games: [
+    { name: '部件拼拼看', how: '畫面上有散開的部件，學習者把部件拖進格子組成字；組對了，顯示這個字的意思、例詞和我們寫的說明。' },
+    { name: '意符還是聲符？', how: '把每個字拆開，學習者把部件拖到「表示意思」或「表示讀音」的籃子裡。' },
+    { name: '字義歸類', how: '學習者把字拖到不同的意義類別（例如：東西、動作、地方、感覺），看出部首和字義的關係。' },
+    { name: '陷阱字挑戰', how: '混入看起來有這個部首、其實意思無關的字（我們的陷阱字），學習者要把它挑出來，並看到原因。' },
+  ],
+
+  // ---- 階段 2：引導 AI 的流程（網站會把本組的內容自動填進去）----
+  // 第 1 步：用九個部分把遊戲說清楚，先請 AI 回覆規劃，不要馬上寫程式
+  // 第 2 步：檢查 AI 的規劃，確認後才請它寫程式
+  // 第 3 步（網站 2）：試玩後，一次指出一兩個問題請它修
+  // {level} {theme} {goals} {data} {rules} {games} {extra} {levels} 會換成本組的內容。
+  promptStep1: [
+    '【1 角色與對象】',
+    '你是一位華語教學遊戲設計師，也會寫網頁。我們是華語老師，要做一個給{level}華語學習者玩的互動遊戲，主題是「{theme}」部的部件組合，以及部件和字義的關係。',
+    '這不是練習題頁面：不要做成一題一題選答案、按「送出」才看分數的測驗。學習者要動手操作部件，每一步都馬上有回饋。',
+    '',
+    '【2 學習目標】玩完之後，學習者能：',
+    '{goals}',
+    '',
+    '【3 內容資料】我們的字形分析',
+    '這是唯一的資料來源。請完全照用：不要自己新增字、不要改我們的拆法、不要自己編字源故事。你覺得我們有錯，請提出來問我們，不要直接改。',
+    '{data}',
+    '我們歸納的規律：',
+    '{rules}',
+    '',
+    '【4 核心玩法】學習者要動手做的事：',
+    '{games}{extra}',
+    '',
+    '【5 遊戲循環】',
+    '每一題都是：看到任務 → 用手拖拉或點選部件 → 馬上知道對不對 → 得分、進度前進 → 下一題。畫面上一直看得到分數和進度。',
+    '',
+    '【6 關卡安排】',
+    '{levels}',
+    '',
+    '【7 回饋設計】',
+    '- 答對：有明顯的成功效果（例如部件合在一起、變色），並顯示這個字的意思、例詞和我們寫的說明。',
+    '- 答錯：不要直接給答案。先給一個提示（用我們寫的說明，或指出哪個部件放錯了），讓學習者再試一次；錯第二次才顯示答案和原因。',
+    '- 全部完成：顯示總分，用一張圖整理我們的規律，可以「再玩一次」。',
+    '',
+    '【8 畫面與操作】',
+    '部件做成可以拖拉的卡片；電腦用滑鼠、手機和平板用手指都要能拖，也可以「先點部件、再點格子」。用繁體中文，漢字至少 32px，按鈕夠大。',
+    '',
+    '【9 完成標準】我們會這樣檢查：',
+    '- 每一關都要學習者動手操作，不是只有選擇題',
+    '- 用到的字、拆法、意符、聲符、說明，都和【3 內容資料】一致',
+    '- 答錯有提示、可以再試；手機上能拖',
+    '',
+    '先不要寫程式。請先回覆設計規劃：',
+    '1. 關卡表：每一關的名稱、練哪一個學習目標、學習者怎麼操作、用到哪幾個字',
+    '2. 答對、答錯時，畫面上會出現什麼',
+    '3. 你不確定、或覺得我們資料有問題的地方',
+  ].join('\n'),
+  promptStep2: [
+    '規劃我們看過了。',
+    '可以照做的：（寫下來）',
+    '要改的：（寫下來，例如某一關用錯字、說明和我們的分析不一樣、某一關不用動手）',
+    '',
+    '請照確認後的關卡表開始做。技術要求：',
+    '- 一個完整的 HTML 檔，CSS 和 JavaScript 都寫在同一個檔案裡，不要用外部圖片或要連網的套件。',
+    '- 拖拉要用 Pointer Events 寫，電腦滑鼠和手機、平板的手指都要能拖；另外加上「先點部件、再點格子」的方式。',
+    '- 用繁體中文，漢字至少 32px，按鈕夠大。',
+    '- 顯示分數和進度，最後可以「再玩一次」。',
+    '做完之前，請照【9 完成標準】自己檢查一次。',
+  ].join('\n'),
+
+  // ---- 階段 3：試玩每個 AI 做的遊戲時檢查的項目 ----
+  gameChecks: [
+    '打得開，也玩得完',
+    '每一關都要動手操作（拖拉或點選部件），不是一般的練習題頁面',
+    '有遊戲循環：每一步馬上回饋，看得到分數和進度',
+    '關卡由易到難，對得上我們的學習目標',
+    '答錯先給提示、可以再試',
+    '手機或平板上也能拖拉',
+    '字形內容和我們的分析一致（沒有自己加字、編字源）',
+    '給學習者的說明，這個程度看得懂',
+  ],
+
+  // ---- 網站 2：好的「互動遊戲 prompt」檢核清單（對應九個部分＋流程）----
+  checklist: [
+    '角色與對象：說清楚學習者是誰、什麼程度',
+    '學習目標：說清楚玩完要學會什麼',
+    '內容資料：給 AI 我們的字形分析，要它只能用這份，有疑問先問',
+    '核心玩法：具體說出學習者要拖什麼、點什麼、組什麼',
+    '遊戲循環：操作 → 馬上回饋 → 進度 → 下一題',
+    '關卡安排：由易到難，每一關對應一個學習目標',
+    '回饋設計：答錯先給提示再試，答對補充字義和例詞',
+    '畫面與操作：手機能拖、繁體字、字夠大、單一 HTML 檔',
+    '完成標準：告訴 AI 我們會怎麼檢查',
+    '流程：先請 AI 規劃，看過、確認了才請它寫程式',
+    '修正時一次只指出一兩個問題，說清楚「預期」和「實際」',
+  ],
+
+  // ---- 網站 2：AI 做字形遊戲時常見的問題（反思用，可複選）----
+  biases: [
+    '把聲符說成表示意思（例如說「河」的「可」是「可以」）',
+    '自己編造字源故事，或把民間說法當成正式字源',
+    '部件拆錯（例如把「魚」下面的「灬」當成火）',
+    '出現簡體字，或繁簡混用',
+    '加了我們沒給的字，或改了我們的分析',
+    '拖拉只有滑鼠能用，手機、平板不能用',
+    '答錯只說「錯」，沒有說明為什麼',
+    '說明用詞超出學習者的程度',
+  ],
+
+  // ---- 網站 2：修正用的 prompt 範本（學生可以一鍵複製再改）----
+  fixTemplates: [
+    ['字形內容錯了', '第（ ）關的「（字）」不對。正確的分析是：（部件）＋（部件），其中「（意符）」表示（意義），「（聲符）」只表示讀音。請只改這個地方，其他保持不變。'],
+    ['手機不能拖', '在（手機／平板）上，拖拉部件沒有反應。請改用 Pointer Events，並加上「先點部件、再點格子」的方式。其他功能不要改。'],
+    ['說明太難', '給學習者的說明太難了，例如「（詞）」。請改成（程度）學習者看得懂的說法，每句不超過 15 個字。'],
+    ['回饋不夠', '學習者答錯的時候，請顯示我們寫的說明，並讓他再試一次；全部完成後，用一張圖整理本組的規律。'],
+  ],
+
+  // ---- 主題（一組一個）----
+  // rad：部首；forms：常見寫法；gloss：部首大致表示什麼（學生看得到）
+  // culture：文化延伸（選填，學生看得到，會放進 prompt 的選項）
+  // ref：教師參考（草稿），學生畫面看不到；請依你的判斷修改。
+  themes: [
+    { id: 1, rad: '金', forms: '金（字左邊時寫得比較窄）', gloss: '金屬、金屬做的東西', groups: [1],
+      culture: '五行「火剋金、金剋木」：「鎔／熔」「鍊／煉」同一個詞，可以用「金」或「火」當意符；「錐」是金屬的錐子，「椎」是木頭的槌子，換了意符就換了材質。',
+      ref: '・例字：銀、銅、鐵、鍋、針（金皆為意符）。\n・陷阱：錯（《說文》「金涂也」，今義「錯誤」已和金屬無關）。\n・規律：金多表材料，同聲符換意符可換材質（錐／椎）。\n・看 AI 會不會把聲符當意義（例如說「銅」的「同」表示「相同」）。' },
+    { id: 2, rad: '木', forms: '木（字左邊時寫得比較窄）', gloss: '樹木、木頭做的東西', groups: [2],
+      culture: '五行「木生火、木剋土」：「焚」是林＋火；「杜」從木、土聲，土只表音；「埜」是林＋土，是「野」的古字。',
+      ref: '・例字：林、桌、椅、橋、板。\n・陷阱：機（本義是弩機、織布機）、極（《說文》「棟也」，本義屋脊）——意義已抽象化。\n・會意：休（人倚木）屬人部，可討論。' },
+    { id: 3, rad: '水', forms: '氵、水', gloss: '水、液體、和水有關的動作', groups: [3],
+      culture: '五行「水剋火」：「滅」從水、烕聲，而「烕」從火、戌；「災」上面是「巛」（川）、下面是「火」；「淡」從水、炎聲，火只在聲符裡。',
+      ref: '・例字：河、海、洗、流、湯。\n・陷阱：活（本義是水流的聲音，今義「生活」）；法（古字「灋」，《說文》以「平之如水」說明，屬傳統解釋）。\n・看 AI 會不會說「河」的「可」表示意思。' },
+    { id: 4, rad: '火', forms: '火、灬', gloss: '火、熱、光', groups: [4],
+      culture: '五行「水剋火、火剋金」：「灶」是火＋土（「竈」的俗字）；「燙」從火、湯聲；「鎔／熔」可用金或火當意符。',
+      ref: '・例字：燒、炒、烤、燈、熱（灬也是火）。\n・陷阱：魚、鳥、馬、燕下面的「灬」不是火（是尾巴或腳）。\n・最容易抓到 AI 錯誤的主題：請注意它會不會把灬一律說成火。' },
+    { id: 5, rad: '土', forms: '土', gloss: '泥土、土地、土做的東西', groups: [5],
+      culture: '五行「木剋土、土剋水」：「塗」有土也有氵；「堤」「壩」字形只有土，功能是擋水——相剋關係不一定要兩個部件都出現。',
+      ref: '・例字：地、場、城、堆、塊。\n・陷阱：走（上面原是「夭」）、赤（從大從火）、去（上面原是「大」）、寺（上面原是「之」）上面的「土」都不是土。' },
+    { id: 6, rad: '艸', forms: '艹', gloss: '草本植物', groups: [6],
+      culture: '',
+      ref: '・例字：花、草、茶、菜、葉。\n・陷阱：萬（原本像蠍子，上面不是草）；英（本義是花，後來指英雄，也用來音譯）；苦（本義是苦菜）。\n・討論：部首歸部和造字時的意符不一定一樣（萬）。' },
+    { id: 7, rad: '辵', forms: '辶', gloss: '走路、移動、道路', groups: [7],
+      culture: '',
+      ref: '・例字：道、近、遠、送、過。\n・陷阱：這（本義是「迎」，今天是指示代詞，和走路無關）。\n・可延伸：足部（跑、跳、踢）也和腳有關，為什麼一個字通常只選一個？' },
+    { id: 8, rad: '手', forms: '扌、手', gloss: '手的動作', groups: [8],
+      culture: '',
+      ref: '・例字：打、拿、推、拉、抱。\n・特例：拿（手在下面）；看（手在目上，《說文》「从手下目」，屬目部）——部件位置不一定在左邊。' },
+    { id: 9, rad: '人', forms: '亻、人', gloss: '人、人的行為', groups: [9],
+      culture: '「休」是人靠著樹（人＋木），「信」是人＋言（《說文》「誠也，从人从言」）：會意字常常藏著古人對生活的看法。',
+      ref: '・例字：你、他、住、位、做。\n・特例：休、信是會意（人＋木、人＋言），不是形聲。\n・看 AI 會不會把每個亻旁字都說成「和人有關的形聲字」而忽略會意。' },
+    { id: 10, rad: '言', forms: '言（字左邊時寫得比較窄）', gloss: '說話、語言', groups: [10],
+      culture: '「信」是人＋言：說出來的話要做到，就是「信」。',
+      ref: '・例字：說、話、語、讀、謝。\n・特例：信有言卻歸人部；計、試、認的意思已經比「說話」抽象。' },
+    { id: 11, rad: '食', forms: '飠、食', gloss: '食物、吃', groups: [11],
+      culture: '',
+      ref: '・例字：飯、餓、飽、飲、館。\n・陷阱：飾（《說文》「从巾从人，食聲」——食在這裡是聲符）。\n・討論：館（本義是給客人吃住的地方）為什麼從食？' },
+    { id: 12, rad: '疒', forms: '疒', gloss: '疾病、身體不舒服', groups: [12],
+      culture: '',
+      ref: '・例字：病、痛、疼、瘦、癢。\n・延伸：癮（從身體的病延伸到心理的依賴）、療（治病）。\n・疒字多為形聲，可練習找聲符：疼（冬）、癢（養）。' },
+    { id: 13, rad: '生', forms: '生', gloss: '生長、出生、活著', groups: [13],
+      culture: '「甦」是更＋生：死而復生、重新活過來。',
+      ref: '・生部字很少：產、甦、甥。\n・重點反而是：姓、性、牲、笙裡的「生」多半表示讀音（姓、性也和意思有關）。\n・規律：部首不一定是意符；同一個部件可以當意符，也可以當聲符。' },
+    { id: 14, rad: '歹', forms: '歹（歺）', gloss: '死亡、殘骨、不好的事', groups: [14],
+      culture: '「歹」原本和殘骨、死亡有關，後來也用來表示「不好」，例如「好歹」「歹徒」。',
+      ref: '・例字：死、殘、殃、殆、殉。\n・陷阱：殊（本義和死、斷有關，今義「特殊」）。\n・討論：這一組的字大多是負面意思，適合討論部首帶來的「語義色彩」。' },
+    { id: 15, rad: '犬', forms: '犭、犬', gloss: '狗和其他野獸', groups: [15],
+      culture: '《說文》說「羊為群，犬為獨」：羊喜歡聚在一起，狗相遇容易打架，所以「獨」從犬。',
+      ref: '・例字：狗、狼、猴、獅、狐。\n・陷阱：豬屬豕部、貓屬豸部（「猪」「猫」才從犬）；狀（本義是狗的樣子，今義「狀況」）。\n・延伸：狂、狡、猾用來形容人。' },
+  ],
+};
+</script>
+<script>
+(function(){
+'use strict';
+const C=window.HZ_CONFIG||{};
+const KEY='hanzi:editor:draft', HANDOFF='hanzi:editor:handoff';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lsGet=k=>{ try{ return localStorage.getItem(k) }catch(e){ return null } };
+const lsSet=(k,v)=>{ try{ localStorage.setItem(k,v); return true }catch(e){ return false } };
+const lsDel=k=>{ try{ localStorage.removeItem(k) }catch(e){} };
+let toastT; const toast=m=>{ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2200) };
+const src=$('#src'), pv=$('#pv'), gutter=$('#gutter');
+const SAMPLE=`<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>部件拼拼看</title>
+<style>
+  body{font-family:sans-serif;text-align:center;padding:24px;background:#f5f7fa}
+  .card{display:inline-block;font-size:40px;padding:8px 16px;margin:6px;border-radius:10px;background:#fff;border:2px solid #1d5f7a;cursor:pointer;user-select:none}
+  .card.on{background:#1d5f7a;color:#fff}
+  #msg{font-size:22px;margin-top:16px;min-height:1.5em}
+</style>
+</head>
+<body>
+  <h1>點兩個部件，拼出「河」</h1>
+  <div><span class="card">氵</span><span class="card">可</span><span class="card">火</span></div>
+  <p id="msg"></p>
+<script>
+  const picked=[];
+  document.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>{
+    c.classList.toggle('on');
+    const i=picked.indexOf(c.textContent); if(i>=0) picked.splice(i,1); else picked.push(c.textContent);
+    const ok=picked.length===2&&picked.includes('氵')&&picked.includes('可');
+    document.getElementById('msg').textContent=ok?'答對了！「河」：氵表示和水有關，可表示讀音。':(picked.length===2?'再想想：哪一個部件和水有關？':'');
+  }));
+<\/script>
+</body>
+</html>`;
+// AI 的回覆常連說明文字、\`\`\`html 一起貼上；只留下完整網頁那一段
+const PAGE_START=/<!doctype html[^>]*>\s*<|<html[\s>]/i;
+function extractHtml(s){
+  s=String(s||'').replace(/^﻿/,'').trim();
+  if(s.search(PAGE_START)!==0){
+    const blocks=[...s.matchAll(/```[^\n`]*\r?\n([\s\S]*?)```/g)].map(m=>m[1].trim()).filter(b=>/<[a-z!][^>]*>/i.test(b));
+    const longest=a=>a.sort((x,y)=>y.length-x.length)[0];
+    const best=longest(blocks.filter(b=>PAGE_START.test(b)||/<body[\s>]/i.test(b)))||longest(blocks.filter(b=>b.charAt(0)==='<'));
+    if(best) s=best;
+  }
+  const start=s.search(PAGE_START); if(start>0) s=s.slice(start);
+  const end=s.toLowerCase().lastIndexOf('</html>'); if(end>=0) s=s.slice(0,end+7);
+  return s;
+}
+// ---- 行號 ----
+function lines(){ const n=src.value.split('\n').length; gutter.textContent=Array.from({length:n},(_,i)=>i+1).join('\n'); $('#stat').textContent=n+' 行 · '+src.value.length.toLocaleString()+' 字元'; gutter.scrollTop=src.scrollTop }
+src.addEventListener('scroll',()=>{ gutter.scrollTop=src.scrollTop });
+// ---- 預覽 ----
+let runT;
+function run(){ clearTimeout(runT); pv.srcdoc=src.value||'<p style="font-family:sans-serif;color:#566271;padding:24px">（還沒有程式碼）</p>'; $('#pvStat').textContent='已更新 '+new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit'}) }
+let saveT, dirty=false;
+function changed(){
+  dirty=true; lines();
+  clearTimeout(saveT); saveT=setTimeout(()=>{ if(!lsSet(KEY,JSON.stringify({html:src.value,name:$('#fname').value}))) $('#pvStat').textContent='這台裝置無法自動保存，記得下載'; },400);
+  if($('#auto').checked){ clearTimeout(runT); runT=setTimeout(run,700) }
+}
+src.addEventListener('input',changed);
+// Tab 鍵插入兩個空白（Esc 之後 Tab 可以離開編輯框）
+let escaped=false;
+src.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ escaped=true; return }
+  if(e.key==='Tab'&&!escaped&&!e.shiftKey){ e.preventDefault(); const a=src.selectionStart,b=src.selectionEnd; src.setRangeText('  ',a,b,'end'); changed() }
+  else escaped=false;
+});
+function setCode(html,name,msg){
+  src.value=html; if(name) $('#fname').value=String(name).replace(/[\\/:*?"<>|]/g,'_').replace(/(\.html?)?$/i,'.html');
+  dirty=false; lsSet(KEY,JSON.stringify({html,name:$('#fname').value})); lines(); run(); src.scrollTop=0; if(msg) toast(msg);
+}
+const confirmReplace=()=>!src.value.trim()||confirm('會換掉現在編輯框裡的程式碼（沒下載的改動會不見），確定嗎？');
+// ---- 開檔、拖檔 ----
+function readFile(f){
+  if(!f) return;
+  if(!/\.html?$/i.test(f.name||'')&&!/html|text\/plain/.test(f.type||'')){ toast('請選 .html 檔'); return }
+  if(!confirmReplace()) return;
+  const r=new FileReader(); r.onload=()=>setCode(String(r.result||''),f.name,'已打開 '+f.name); r.onerror=()=>toast('讀不到這個檔案'); r.readAsText(f,'utf-8');
+}
+$('#btnOpen').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',e=>{ readFile(e.target.files[0]); e.target.value='' });
+let dragN=0;
+document.addEventListener('dragenter',e=>{ if([...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files')){ dragN++; $('#drop').hidden=false } });
+document.addEventListener('dragleave',()=>{ if(--dragN<=0){ dragN=0; $('#drop').hidden=true } });
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{ e.preventDefault(); dragN=0; $('#drop').hidden=true; const f=e.dataTransfer&&e.dataTransfer.files[0]; if(f) readFile(f) });
+// ---- 下載、複製 ----
+$('#btnSave').addEventListener('click',()=>{
+  if(!src.value.trim()){ toast('還沒有程式碼'); return }
+  let name=$('#fname').value.trim()||'我的遊戲.html'; if(!/\.html?$/i.test(name)) name+='.html';
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([src.value],{type:'text/html;charset=utf-8'})); a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove() },500); dirty=false; toast('已下載 '+name);
+});
+$('#btnCopy').addEventListener('click',()=>{
+  const t=src.value; if(!t.trim()){ toast('還沒有程式碼'); return }
+  const fb=()=>{ src.select(); try{ document.execCommand('copy'); toast('已複製') }catch(e){ toast('請手動選取複製') } };
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(()=>toast('已複製'),fb); else fb();
+});
+$('#btnClean').addEventListener('click',()=>{
+  const before=src.value, after=extractHtml(before);
+  if(!before.trim()){ toast('先把 AI 的回覆貼上'); return }
+  if(after===before.trim()){ toast('看起來已經只有 HTML 了'); return }
+  src.value=after; changed(); run(); toast('已拿掉說明文字，只留下 HTML');
+});
+$('#btnNew').addEventListener('click',()=>{
+  if(!confirmReplace()) return;
+  if(src.value.trim()) setCode('',null,'已清空'); else setCode(SAMPLE,'範例：部件拼拼看.html','放了一個小範例，可以試著改改看');
+});
+$('#fname').addEventListener('input',changed);
+// ---- 預覽控制 ----
+$$('[data-w]').forEach(b=>b.addEventListener('click',()=>{ $$('[data-w]').forEach(x=>x.classList.toggle('on',x===b)); $('#stage').className='stage '+(b.dataset.w==='full'?'':b.dataset.w) }));
+$('#btnRun').addEventListener('click',run);
+$('#auto').addEventListener('change',e=>{ if(e.target.checked) run() });
+$('#btnFull').addEventListener('click',()=>{ const el=$('#stage'); if(el.requestFullscreen) el.requestFullscreen().catch(()=>toast('這個瀏覽器不能全螢幕')); else toast('這個瀏覽器不能全螢幕') });
+// ---- 手機：程式碼／預覽切換 ----
+function view(v){ document.body.dataset.view=v; $('#tabCode').classList.toggle('on',v==='code'); $('#tabPv').classList.toggle('on',v==='preview'); if(v==='preview') run() }
+$('#tabCode').addEventListener('click',()=>view('code'));
+$('#tabPv').addEventListener('click',()=>view('preview'));
+window.addEventListener('beforeunload',e=>{ if(dirty&&src.value.trim()){ e.preventDefault(); e.returnValue='' } });
+// ---- 設計者資訊 ----
+(()=>{ const a=C.author; if(!a||!a.name) return; const ok=u=>/^https?:\/\//i.test(String(u||''));
+  $('#credit').innerHTML='<footer class="credit">設計：'+esc(a.name)+(a.email?' · <a href="mailto:'+esc(a.email)+'">'+esc(a.email)+'</a>':'')
+    +(a.links||[]).filter(l=>l&&ok(l[1])).map(([t,u])=>' · <a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(t)+'</a>').join('')+'</footer>' })();
+// ---- 啟動：任務單送來的檔案 > 上次的草稿 > 空白 ----
+let start=null;
+const h=lsGet(HANDOFF);
+if(h){ lsDel(HANDOFF); try{ const o=JSON.parse(h); if(o&&typeof o.html==='string') start={html:o.html,name:o.name,msg:'已打開任務單上的「'+(o.label||'遊戲')+'」'} }catch(e){} }
+if(!start){ try{ const o=JSON.parse(lsGet(KEY)||'null'); if(o&&o.html) start={html:o.html,name:o.name,msg:'接著上次的程式碼'} }catch(e){} }
+if(start) setCode(start.html,start.name,start.msg); else { lines(); run() }
+})();
+</script>
+</body>
+</html>
