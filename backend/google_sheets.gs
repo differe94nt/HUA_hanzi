@@ -72,7 +72,8 @@ function doGet(e) {
     const p = (e && e.parameter) || {};
     if (p.action === 'ping') return json_({ ok: true });
     if (p.action === 'html') return json_(readHtml_(String(p.id || ''), String(p.slot || '')));
-    const groups = readGroups_(), settings = readDocs_(sheet_(SHEET_SETTINGS));
+    // 讀取只讀、不改試算表（欄位改版只在排隊的儲存裡做），全班同時讀也不會互相干擾
+    const groups = readGroups_(), settings = readDocs_(ro_(SHEET_SETTINGS));
     if (p.action === 'group') {
       const id = String(p.id || ''), one = {};
       if (groups[id]) one[id] = groups[id];
@@ -86,11 +87,18 @@ function doGet(e) {
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
+  let locked = false;
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const type = String(body.type || ''), id = String(body.id || '');
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw new Error('id 不合法');
-    lock.waitLock(20000);
+    // 在雲端硬碟建檔很慢，先建好再排隊，排隊時只做寫進試算表這一步，大家等的時間比較短
+    const pre = type === 'html' ? prepareHtml_(id, body) : type === 'upload' ? prepareUpload_(id, body) : null;
+    if (!lock.tryLock(30000)) {
+      if (pre) try { pre.file.setTrashed(true); } catch (_) {}
+      throw new Error('伺服器忙碌，排隊逾時');
+    }
+    locked = true;
     if (type === 'patch') return json_(patchGroup_(id, body));
     if (type === 'reset') return json_(resetGroup_(id, body));
     if (type === 'group' || type === 'settings') {
@@ -99,14 +107,14 @@ function doPost(e) {
       if (type === 'group') log_(id, 'group', '整份', body.by, '整份覆蓋', body.data);
       return json_({ ok: true, id: id });
     }
-    if (type === 'html') return json_(saveHtml_(id, body));
-    if (type === 'upload') return json_(saveUpload_(id, body));
+    if (type === 'html') return json_(saveHtml_(id, body, pre));
+    if (type === 'upload') return json_(saveUpload_(id, body, pre));
     if (type === 'unshot') return json_(removeUpload_(id, String(body.slot || ''), String(body.fileId || ''), body.by));
     throw new Error('type 不合法');
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
   } finally {
-    try { lock.releaseLock(); } catch (_) {}
+    if (locked) try { lock.releaseLock(); } catch (_) {}
   }
 }
 
@@ -137,6 +145,7 @@ function patchGroup_(groupId, body) {
 
   const sh = sheet_(SHEET_GROUPS);
   const doc = readDocs_(sh)[groupId] || { group: Number(groupId.slice(1)) };
+  if (doc._bad) throw new Error('這一組在試算表上的資料讀不懂，為了不蓋掉原本的答案，先不儲存，請告訴老師');
   delete doc.files; delete doc.shots;
   const cur = Object.assign({}, doc[sec] || {});
   // 鎖定後，階段 1 除了解鎖（locked／lockedAt）以外什麼都不能改
@@ -199,32 +208,40 @@ function log_(groupId, kind, what, by, summary, obj) {
 }
 
 // ---------- HTML 成品 ----------
-function saveHtml_(groupId, body) {
+// 排隊前：檢查、在雲端硬碟建新檔（每次都是新檔案，舊版留在資料夾裡，history 工作表有每一版的連結）
+function prepareHtml_(groupId, body) {
   const slot = String(body.slot || '');
   checkGroupSlot_(groupId, slot);
   const html = String(body.html || '');
   if (!html.trim()) throw new Error('HTML 是空的');
   if (html.length > MAX_HTML_CHARS) throw new Error('HTML 太大');
+  const fs = ro_(SHEET_FILES), r = fs ? findFileRow_(fs, groupId, slot) : 0;
+  const n = r ? (Number(fs.getRange(r, 9).getValue()) || 1) + 1 : 1;   // 只用在檔名
+  const stamp = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MMdd-HHmmss');
+  const fname = (groupId === TEST_GROUP ? '測試組' : '第' + groupId.slice(1) + '組') + '_' + SLOT_NAMES[slot] + '_第' + n + '次_' + stamp + '.html';
+  return { file: folder_().createFile(Utilities.newBlob(html, 'text/html', fname)), fname: fname, size: html.length };
+}
+
+// 排隊後：登記到 files 工作表
+function saveHtml_(groupId, body, pre) {
+  const slot = String(body.slot || '');
   const source = body.source === 'paste' ? 'paste' : 'upload';
   const orig = String(body.name || '').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 80);
   const sh = sheet_(SHEET_FILES);
   const r = findFileRow_(sh, groupId, slot);
   const version = r ? (Number(sh.getRange(r, 9).getValue()) || 1) + 1 : 1;
-  const stamp = Utilities.formatDate(new Date(), 'Asia/Taipei', 'MMdd-HHmmss');
-  const fname = (groupId === TEST_GROUP ? '測試組' : '第' + groupId.slice(1) + '組') + '_' + SLOT_NAMES[slot] + '_第' + version + '次_' + stamp + '.html';
-  // 每次都存成新檔案，舊版留在資料夾裡（history 工作表有每一版的連結）
-  const file = folder_().createFile(Utilities.newBlob(html, 'text/html', fname));
-  const row = [groupId, slot, file.getId(), file.getUrl(), orig || fname, html.length, source, nowIso_(), version];
+  const file = pre.file, fname = pre.fname;
+  const row = [groupId, slot, file.getId(), file.getUrl(), orig || fname, pre.size, source, nowIso_(), version];
   if (r) sh.getRange(r, 1, 1, row.length).setValues([row]); else writeRow_(sh, null, row);
   refreshGroupRow_(groupId);
   log_(groupId, 'html', slot, body.by, '第 ' + version + ' 次（' + (source === 'paste' ? '貼上' : '上傳') + '）' + file.getUrl(),
-    { fileId: file.getId(), url: file.getUrl(), name: orig || fname, size: html.length, source: source, version: version });
+    { fileId: file.getId(), url: file.getUrl(), name: orig || fname, size: pre.size, source: source, version: version });
   return { ok: true, files: readFiles_()[groupId] || {} };
 }
 
 function readHtml_(groupId, slot) {
   checkGroupSlot_(groupId, slot);
-  const sh = sheet_(SHEET_FILES), r = findFileRow_(sh, groupId, slot);
+  const sh = ro_(SHEET_FILES), r = sh ? findFileRow_(sh, groupId, slot) : 0;
   if (!r) throw new Error('還沒有上傳');
   // 只讀 files 工作表登記的檔案
   const html = DriveApp.getFileById(String(sh.getRange(r, 3).getValue())).getBlob().getDataAsString('UTF-8');
@@ -239,9 +256,8 @@ function findFileRow_(sh, groupId, slot) {
 }
 
 function readFiles_() {
-  const sh = sheet_(SHEET_FILES), out = {};
-  if (sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().forEach(r => {
+  const out = {};
+  rows_(ro_(SHEET_FILES)).forEach(r => {
     if (!r[0]) return;
     const g = String(r[0]);
     (out[g] = out[g] || {})[String(r[1])] = { id: String(r[2]), url: String(r[3]), name: String(r[4]), size: Number(r[5]) || 0, source: String(r[6]), savedAt: String(r[7]), versions: Number(r[8]) || 1 };
@@ -250,7 +266,10 @@ function readFiles_() {
 }
 
 // ---------- 截圖 ----------
-function saveUpload_(groupId, body) {
+const shotCount_ = (groupId, slot) => ((readUploads_()[groupId] || {})[slot] || []).length;
+
+// 排隊前：檢查、在雲端硬碟建檔
+function prepareUpload_(groupId, body) {
   const slot = String(body.slot || '');
   checkGroupSlot_(groupId, slot);
   const mime = String(body.mime || 'image/jpeg');
@@ -258,8 +277,7 @@ function saveUpload_(groupId, body) {
   const bytes = Utilities.base64Decode(String(body.data || ''));
   if (!bytes.length) throw new Error('圖片是空的');
   if (bytes.length > MAX_UPLOAD_BYTES) throw new Error('圖片太大');
-  if (((readUploads_()[groupId] || {})[slot] || []).length >= MAX_SHOTS) throw new Error('每一版最多 ' + MAX_SHOTS + ' 張');
-
+  if (shotCount_(groupId, slot) >= MAX_SHOTS) throw new Error('每一版最多 ' + MAX_SHOTS + ' 張');
   const name = String(body.name || 'screenshot.jpg').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 80);
   const stamp = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd-HHmmss');
   const file = folder_().createFile(Utilities.newBlob(bytes, mime, groupId + '_' + slot + '_' + stamp + '_' + name));
@@ -267,6 +285,16 @@ function saveUpload_(groupId, body) {
     try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (_) {
       // 學校帳號可能不允許對外分享；檔案仍然存好了，只是縮圖要老師登入才看得到
     }
+  }
+  return { file: file, name: name };
+}
+
+// 排隊後：登記到 uploads 工作表（排隊時組員剛好也傳了，超過上限就把剛建的檔丟到垃圾桶）
+function saveUpload_(groupId, body, pre) {
+  const slot = String(body.slot || ''), file = pre.file, name = pre.name;
+  if (shotCount_(groupId, slot) >= MAX_SHOTS) {
+    try { file.setTrashed(true); } catch (_) {}
+    throw new Error('每一版最多 ' + MAX_SHOTS + ' 張');
   }
   sheet_(SHEET_UPLOADS).appendRow([groupId, slot, file.getId(), file.getUrl(), name, new Date().toISOString(), '']);
   refreshGroupRow_(groupId);
@@ -292,9 +320,8 @@ function removeUpload_(groupId, slot, fileId, by) {
 }
 
 function readUploads_() {
-  const sh = sheet_(SHEET_UPLOADS), out = {};
-  if (sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues().forEach(r => {
+  const out = {};
+  rows_(ro_(SHEET_UPLOADS)).forEach(r => {
     if (!r[0] || r[6]) return;
     const g = String(r[0]), s = String(r[1]);
     const o = (out[g] = out[g] || {});
@@ -347,11 +374,16 @@ function sheet_(name) {
   if (name === SHEET_GROUPS || name === SHEET_SETTINGS) {
     const have = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
     if (!want.every((h, i) => have[i] === h)) {
-      const docs = readDocs_(sh, have);
+      // 欄位改版：只在排隊的儲存裡做。先把每一列都換好，有任何一列讀不懂就不動（寧可這次存不進去，也不要弄丟資料）
+      const docs = readDocs_(sh), ids = Object.keys(docs);
+      const bad = ids.filter(id => docs[id]._bad);
+      if (bad.length) throw new Error('試算表 ' + name + ' 有讀不懂的列（' + bad.join('、') + '），先不改欄位，請老師檢查');
+      const rows = [want].concat(ids.map(id => rowFor_(name, id, docs[id], name === SHEET_GROUPS ? extraFor_(id) : null)));
+      const width = Math.max.apply(null, rows.map(r => r.length));
+      ensureCols_(sh, width);
       sh.clearContents();
-      sh.getRange(1, 1, 1, want.length).setValues([want]);
+      sh.getRange(1, 1, rows.length, width).setValues(rows.map(r => r.concat(new Array(width - r.length).fill(''))));
       sh.setFrozenRows(1);
-      Object.keys(docs).forEach(id => writeRow_(sh, null, rowFor_(name, id, docs[id])));
     }
   } else {
     // files／uploads／history 只會在後面加欄位，表頭補上就好
@@ -436,26 +468,37 @@ function refreshGroupRow_(groupId) {
   const sh = sheet_(SHEET_GROUPS), r = rowIndexOf_(sh, groupId);
   if (!r) return;
   const docs = readDocs_(sh);
-  if (docs[groupId]) writeRow_(sh, r, rowFor_(SHEET_GROUPS, groupId, docs[groupId], extraFor_(groupId)));
+  if (docs[groupId] && !docs[groupId]._bad) writeRow_(sh, r, rowFor_(SHEET_GROUPS, groupId, docs[groupId], extraFor_(groupId)));
 }
 
-function readDocs_(sh, header) {
-  const out = {};
-  if (sh.getLastRow() < 2) return out;
-  header = header || sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-  const j = header.indexOf('json');
+// 只讀：工作表不存在就回傳 null，不建立、不改欄位
+function ro_(name) {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+}
+// 一次讀整張表（比一格一格讀快很多）；回傳表頭以下的每一列
+function rows_(sh, withHeader) {
+  if (!sh || sh.getLastRow() < (withHeader ? 1 : 2)) return [];
+  const all = sh.getDataRange().getValues();
+  return withHeader ? all : all.slice(1);
+}
+
+// 讀不懂的列標成 _bad：之後的儲存會拒絕寫入，避免把原本的答案蓋掉
+function readDocs_(sh) {
+  const out = {}, all = rows_(sh, true);
+  if (all.length < 2) return out;
+  const j = all[0].map(String).indexOf('json');
   if (j < 0) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues().forEach(r => {
+  all.slice(1).forEach(r => {
     const id = String(r[0]); if (!id) return;
     const text = r.slice(j).map(c => { c = String(c); return c.charAt(0) === '~' ? c.slice(1) : c; }).join('');
-    try { out[id] = JSON.parse(text); } catch (_) { out[id] = { id: id, updatedAt: String(r[1]) }; }
+    try { out[id] = JSON.parse(text); } catch (_) { out[id] = { id: id, updatedAt: String(r[1]), _bad: true }; }
   });
   return out;
 }
 
 // 每組的答案，加上該組的 HTML 清單與截圖清單
 function readGroups_() {
-  const groups = readDocs_(sheet_(SHEET_GROUPS)), files = readFiles_(), ups = readUploads_();
+  const groups = readDocs_(ro_(SHEET_GROUPS)), files = readFiles_(), ups = readUploads_();
   const ids = {};
   Object.keys(groups).concat(Object.keys(files), Object.keys(ups)).forEach(g => { ids[g] = true; });
   Object.keys(ids).forEach(g => {

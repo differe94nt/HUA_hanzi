@@ -420,15 +420,35 @@ function makeLocalStore(){
 }
 // Google 試算表（Apps Script 網頁應用程式；程式碼在 backend/google_sheets.gs）。
 // 儲存＝POST JSON；更新＝定時 GET。POST 用 text/plain 可避開 CORS 預檢。
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function makeSheetStore(url){
-  const POLL=Math.max(3,+C.sheetPollSeconds||8)*1000;
+  // 每台裝置隔一段時間問一次最新答案。全班幾十台同時問，Google 會忙不過來、連帶存不進去，
+  // 所以學生端至少隔 15 秒，再加一點隨機，讓大家錯開；有人正在儲存時先不問（儲存的回應本來就帶最新答案）
+  const POLL=Math.max(15,+C.sheetPollSeconds||15)*1000;
   let cache={groups:{},settings:{}}, timer=null, pulling=false;
   const L={group:new Map(),groups:new Set(),settings:new Set()};
   const withQ=q=>url+(url.includes('?')?'&':'?')+q;
+  // 全班同時儲存時，Google 那邊可能暫時忙不過來（排隊逾時、同時執行太多）。這種錯誤自動重試，
+  // 其他錯誤（例如分析已鎖定、欄位不合法）直接回報。重送同樣的內容不會多存或蓋掉別人的欄位。
+  const BUSY=/逾時|timeout|too many|simultaneous|次數過多/i;
+  const busyErr=m=>{ const e=new Error(m); e.busy=true; return e };
+  let inflight=0;
+  async function post1(body){
+    let r; try{ r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}) }
+    catch(e){ throw busyErr('網路連不上') }
+    if(!r.ok) throw busyErr('伺服器忙碌（HTTP '+r.status+'）');
+    let j; try{ j=await r.json() }catch(e){ throw busyErr('伺服器忙碌') }
+    if(!j.ok){ const m=j.error||'save failed'; if(BUSY.test(m)) throw busyErr('伺服器忙碌（'+m+'）'); throw new Error(m) }
+    return j;
+  }
   async function post(body){
-    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    const j=await r.json(); if(!j.ok) throw new Error(j.error||'save failed'); return j;
+    inflight++;
+    try{
+      for(let i=0;;i++){
+        try{ return await post1(body) }
+        catch(e){ if(!e.busy||i>=3) throw e; if(i===0) toast('伺服器比較忙，自動重試中…'); await sleep(1500*(i+1)+Math.random()*2000) }
+      }
+    } finally { inflight-- }
   }
   async function get(q){
     const r=await fetch(withQ(q+'&_='+Date.now()),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
@@ -440,19 +460,25 @@ function makeSheetStore(url){
     if(L.groups.size||ids.length>1) return 'action=all';
     return 'action=group&id='+encodeURIComponent(ids[0]||'none');
   }
+  // 正在抓的時候又有人要（例如剛打開網頁、剛選好組別），抓完再補抓一次，不用等下一輪
+  let again=false;
   async function pull(){
-    if(pulling) return; pulling=true;
+    if(pulling){ again=true; return } pulling=true;
     try{ const q=query(), j=await get(q);
       if(q==='action=all') cache.groups=j.groups||{}; else Object.assign(cache.groups,j.groups||{});
       cache.settings=j.settings||{}; notify(); }
-    finally{ pulling=false }
+    finally{ pulling=false; if(again){ again=false; pull().catch(noop) } }
   }
   function notify(){
     L.groups.forEach(cb=>cb(cache.groups));
     L.settings.forEach(cb=>cb(cache.settings.class||{}));
     L.group.forEach((set,id)=>{ if(cache.groups[id]) set.forEach(cb=>cb(clone(cache.groups[id]))) });
   }
-  function ensurePolling(){ if(timer) return; timer=setInterval(()=>{ if(document.visibilityState==='visible') pull().catch(noop) },POLL) }
+  function ensurePolling(){
+    if(timer) return;
+    const tick=()=>{ timer=setTimeout(()=>{ if(document.visibilityState==='visible'&&!inflight) pull().catch(noop); tick() },POLL*(0.8+Math.random()*0.5)) };
+    tick();
+  }
   const sub=(set,cb,initial)=>{ set.add(cb); if(initial!==undefined) cb(initial); ensurePolling(); pull().catch(noop); return ()=>set.delete(cb) };
   // HTML 與截圖清單由試算表另外管理；這裡只更新快取
   function patch(id,key,val){ const d=cache.groups[id]||{}; cache.groups[id]=Object.assign({},d,{[key]:val}) }
@@ -866,9 +892,11 @@ async function saveMany(secs){
 }
 function secDone(sec,d){
   d=d||S.data; const G=k=>getPath(d,k);
-  return sec==='s1'?!!G('s1.locked')
-    : sec==='ai1'?!!G('ai1.p1')
-    : sec==='s3'?!!(G('s3.pick')&&MODEL_SLOTS.some(s=>G('files.'+s)||(G('shots.'+s)||[]).length||G('ai1.status'+SLOT_KEY[s])))
+  // 進度只看「存到試算表的內容」。鎖定、選哪一版都不是必要條件：只有一版的組不會去選，有些組沒按鎖定就往下做
+  const n=k=>(G(k)||[]).length;
+  return sec==='s1'?!!(G('s1.locked')||realChars(G('s1.notes')).length>=MIN_CHARS)
+    : sec==='ai1'?!!String(G('ai1.p1')||'').trim()
+    : sec==='s3'?!!(MODEL_SLOTS.some(s=>hasWork(d,s))&&(G('s3.pick')||n('s3.okA')||n('s3.okB')||String(G('s3.errors')||'').trim()))
     : sec==='p2'?!!((G('p2.had')||[]).length||(G('p2.bias')||[]).length||G('p2.biasNote'))
     : sec==='ai2'?!!(G('ai2.prompt')&&(G('files.v2')||(G('shots.v2')||[]).length||G('ai2.status')))
     : sec==='end'?!!G('end.share') : false;
